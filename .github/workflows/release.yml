@@ -89,11 +89,13 @@ jobs:
         shell: bash
         run: |
           set -eu
-          case "$RUNNER_OS" in
-            Windows) python tests/update.py dist/Pulse.exe dist/Pulse.exe ;;
-            macOS) python3 tests/update.py "dist/Pulse-$PLATFORM.zip" Pulse.app/Contents/MacOS/Pulse ;;
-            Linux) python3 tests/update.py "dist/Pulse-$PLATFORM.tar.gz" ./Pulse ;;
-          esac
+          for mode in --manual --auto; do
+            case "$RUNNER_OS" in
+              Windows) python tests/update.py dist/Pulse.exe dist/Pulse.exe "$mode" ;;
+              macOS) python3 tests/update.py "dist/Pulse-$PLATFORM.zip" Pulse.app/Contents/MacOS/Pulse "$mode" ;;
+              Linux) python3 tests/update.py "dist/Pulse-$PLATFORM.tar.gz" ./Pulse "$mode" ;;
+            esac
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

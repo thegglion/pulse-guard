@@ -13,6 +13,7 @@ import urllib.request as web
 
 win = sys.platform == 'win32'
 mac = sys.platform == 'darwin'
+auto = '--auto' in sys.argv
 base = Path(__file__).resolve().parents[1]
 package = Path(sys.argv[1]).resolve()
 version = sp.check_output([sys.argv[2], '--pulse-version'], text=True).split()[0].split('/')[1]
@@ -87,6 +88,9 @@ with tempfile.TemporaryDirectory(prefix='pulse-test-') as tmp:
     profile.mkdir(mode=0o700, parents=True)
     prefs = profile/'preferences.json'
     prefs.write_text('{"Muted":true,"ManualOnly":true,"GuardMuted":true}')
+    if auto:
+        env['FIXTURE_IDLE'] = str(root/'idle')
+        prefs.write_text('{"Muted":true,"AutoInstall":true,"GuardMuted":true}')
     original = prefs.read_bytes()
     exe = app / ('Pulse.exe' if win else 'Pulse')
     if mac:
@@ -109,18 +113,23 @@ with tempfile.TemporaryDirectory(prefix='pulse-test-') as tmp:
     try:
         assert wait_for(api)['Version'] == '1.2.9'
         assert api("check")['Update']['Latest'] == version
-        corrupt = Path(str(fixture)+'.bad')
-        corrupt.touch()
-        assert api("install")['Update']['Phase']
-        wait_for(failed_check)
-        assert before == hashlib.sha256(exe.read_bytes()).digest()
-        assert api()['Version'] == '1.2.9'
-        print('Rejected changed package, old client still running', flush=True)
-        corrupt.unlink()
-        assert api("install")['Update']['Phase']
+        if auto:
+            assert not api()['Update']['Phase']
+            (root/'idle').touch()
+        else:
+            corrupt = Path(str(fixture)+'.bad')
+            corrupt.touch()
+            assert api("install")['Update']['Phase']
+            wait_for(failed_check)
+            assert before == hashlib.sha256(exe.read_bytes()).digest()
+            assert api()['Version'] == '1.2.9'
+            print('Rejected changed package, old client still running', flush=True)
+            corrupt.unlink()
+            assert api("install")['Update']['Phase']
         proc.wait(timeout=70)
         state = wait_for(booted)
-        assert state['Update']['Result'] and state['Prefs']['Muted'] and state['Prefs']['ManualOnly']
+        assert state['Update']['Result'] and state['Prefs']['Muted'] and state['Prefs']['AutoInstall' if auto else 'ManualOnly']
+        assert not state['Update']['URL'] and not state['Update']['Offered'] and not state['Update']['Installed']
         assert prefs.read_bytes() == original
         assert before != hashlib.sha256(exe.read_bytes()).digest()
         assert json.loads((profile/'installation.json').read_bytes())['Version'] == version

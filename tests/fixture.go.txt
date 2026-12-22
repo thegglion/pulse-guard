@@ -10,11 +10,26 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"time"
 )
 
 type fixtureTransport struct{}
 
-func init() { http.DefaultTransport = fixtureTransport{} }
+func init() {
+	http.DefaultTransport = fixtureTransport{}
+	if trigger := os.Getenv("FIXTURE_IDLE"); trigger != "" {
+		go func() {
+			for {
+				if _, e := os.Stat(trigger); e == nil {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			App.Idle = func() bool { return true }
+			App.tryAutomatic()
+		}()
+	}
+}
 
 func (fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.Hostname() == "127.0.0.1" {
