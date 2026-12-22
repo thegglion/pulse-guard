@@ -322,7 +322,7 @@ func sourceFor(p string) string {
 func analyze(ctx context.Context, p string, project, idle bool, publish func(Analysis)) Analysis {
 	now := time.Now()
 	s := walkState{ctx: ctx, a: Analysis{Root: p, Started: now.Unix()}, mounts: mountList(), links: map[fileID]bool{}, seen: map[string]Item{}, deadline: now.Add(30 * time.Minute), project: project, idle: idle, publish: publish}
-	if !validRoot(p) {
+	if !validRoot(p) || project && !rootOK(p) {
 		s.a.gap(p, "Путь недоступен")
 		return s.a
 	}
