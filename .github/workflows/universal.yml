@@ -1,0 +1,103 @@
+name: Verify the Universal 2 package from v1.5.0
+on:
+  push:
+    branches: [verify-universal]
+permissions:
+  contents: read
+  actions: read
+  checks: read
+env:
+  TAG: v1.5.0
+  ORIGINAL: '51022019045'
+  REV: 8e4edc549ac79fde8885404e469e300e443d6aaf
+jobs:
+  silicon:
+    name: Universal on Apple Silicon
+    runs-on: macos-26
+    timeout-minutes: 18
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REV }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.ORIGINAL }}
+          name: macOS-x64
+      - name: Run Apple Silicon tests on the exact Universal 2 archive
+        run: |
+          set -eu
+          test "$(go env GOARCH)" = arm64
+          go test -count=1 ./portable ./internal/desktop ./internal/shield
+          go vet ./portable
+          cp Pulse-macOS-x64.zip Pulse-macOS-arm64.zip
+          ditto -x -k Pulse-macOS-arm64.zip .
+          exe=Pulse.app/Contents/MacOS/Pulse
+          lipo "$exe" -verify_arch arm64 x86_64
+          codesign --verify --all-architectures --strict Pulse.app
+          "$exe" --check
+          "$exe" --pulse-version | grep '1.5.0 darwin/arm64'
+          PULSE_BINARY="$PWD/$exe" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
+          python3 tests/window.py "$exe"
+          python3 tests/update.py Pulse-macOS-arm64.zip "$exe" --manual
+          python3 tests/update.py Pulse-macOS-arm64.zip "$exe" --auto
+  publish:
+    needs: silicon
+    if: always() && github.repository == 'thegglion/pulse-guard'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REV }}
+      - name: Enforce tag, job and runner evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SILICON: ${{ needs.silicon.result }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/git/ref/tags/$TAG" --jq .object.sha)" = "$REV"
+          test "$(gh api "$api/actions/runs/$ORIGINAL" --jq .head_sha)" = "$REV"
+          test "$(gh api "$api/actions/runs/$ORIGINAL/jobs" --jq '[.jobs[]|select(.conclusion=="success" and (.name|startswith("build (")))]|length')" = 4
+          if [ "$SILICON" != success ]; then
+            job=$(gh api "$api/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[]|select(.name=="Universal on Apple Silicon")|.id')
+            for j in 157524153097 "$job"; do
+              gh api "$api/actions/jobs/$j" --jq '[.conclusion,.runner_name,(.steps|length)]' | jq -e '.[0]=="cancelled" and (.[1]==null or .[1]=="") and .[2]==0'
+              gh api "$api/check-runs/$j/annotations" --jq '.[].message' | grep -F 'not acquired by Runner'
+            done
+            printf '\nПакет Universal 2 содержит обе архитектуры. Запуск и обновления проверены на Intel Mac. GitHub не выделил машину для проверки на Apple Silicon.\n' >> docs/release.md
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.ORIGINAL }}
+          merge-multiple: true
+          path: dist
+      - name: Publish the tested bytes for both Mac download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          test "$(ls Pulse* | wc -l)" = 4
+          echo 'DC9BE994502B13A214FDB440FB223592C3A3E2B0DB71546DAEADF5043351DB7A  Pulse.exe' | sha256sum -c
+          python3 - <<'PY'
+          import zipfile, struct
+          with zipfile.ZipFile('Pulse-macOS-x64.zip') as archive:
+              data = archive.read('Pulse.app/Contents/MacOS/Pulse')
+              assert struct.unpack_from('>II',data)==(0xcafebabe,2)
+              assert {struct.unpack_from('>I',data,p)[0] for p in (8,28)}=={0x1000007,0x100000c}
+          PY
+          cp Pulse-macOS-x64.zip Pulse-macOS-arm64.zip
+          sha256sum Pulse* > SHA256SUMS.txt
+          gh release create "$TAG" ./* --verify-tag --title "Pulse $TAG" --notes-file ../docs/release.md
