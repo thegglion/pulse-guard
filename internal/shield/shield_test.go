@@ -29,6 +29,11 @@ func TestIndicators(t *testing.T) {
 		{walletIDs["metamask"], `{"name":"MetaMask"}`, "", 0},
 		{strings.Repeat("a", 32), `{"name":"MetaMask"}`, "", 1},
 		{"regular", `{"permissions":["storage","tabs"]}`, "", 0},
+		{"regular", `{"permissions":["proxy","webRequest"]}`, "", 1},
+		{"regular", `{"permissions":["management"],"host_permissions":["<all_urls>"]}`, "", 1},
+		{"regular", `{"permissions":["downloads.open"],"host_permissions":["https://*/*"]}`, "", 1},
+		{"regular", `{"permissions":["clipboardWrite"],"host_permissions":["*://*/*"]}`, "", 1},
+		{"regular", `{"permissions":["clipboardWrite"],"host_permissions":["https://example.org/*"]}`, "", 0},
 		{"regular", `{"permissions":["cookies"],"host_permissions":["<all_urls>"]}`, "", 1},
 		{"regular", `{"content_scripts":[{"matches":["*://*.axiom.trade/*"]}]}`, "", 1},
 	}
@@ -146,5 +151,66 @@ func TestAPI(t *testing.T) {
 		if w.Code != 400 {
 			t.Fatal("bad request accepted")
 		}
+	}
+}
+
+func TestUnifiedBrowserGuard(t *testing.T) {
+	f := files()
+	var m struct {
+		Version     string
+		Permissions []string
+		Scripts     []struct {
+			World       string
+			JS, Matches []string
+			At          string `json:"run_at"`
+			Frames      bool   `json:"all_frames"`
+		} `json:"content_scripts"`
+	}
+	if err := json.Unmarshal(f["manifest.json"], &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Version != filterVersion || strings.Join(m.Permissions, ",") != "declarativeNetRequest" || len(m.Scripts) != 2 {
+		t.Fatal("unexpected browser manifest")
+	}
+	for idx, s := range m.Scripts {
+		if len(s.JS) != 1 || len(f[s.JS[0]]) == 0 || s.At != "document_start" || strings.Join(s.Matches, ",") != "https://*/*,http://*/*" || s.World != []string{"MAIN", "ISOLATED"}[idx] || s.Frames != (idx == 0) {
+			t.Fatal("unexpected content script", s)
+		}
+	}
+	if showManager("file:///bad") {
+		t.Fatal("untrusted browser allowed")
+	}
+	t.Setenv("PULSE_TEST_DIR", t.TempDir())
+	service := Service{dir: t.TempDir()}
+	connect := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		service.Handle(w, httptest.NewRequest("POST", "/shield", strings.NewReader(`{"Action":"connect","Browser":"Chrome"}`)))
+		return w
+	}
+	w := connect()
+	var result struct {
+		Path            string
+		Opened, Manager bool
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Manager || result.Opened || filepath.Dir(result.Path) != service.dir {
+		t.Fatal("unexpected connect result")
+	}
+	var original Report
+	checkPackage(service.dir, &original)
+	if !original.PackageVerified || original.High != 0 {
+		t.Fatal("valid package not recognized")
+	}
+	modified := files()["watch.js"]
+	modified[0] ^= 1
+	if err := os.WriteFile(filepath.Join(result.Path, "watch.js"), modified, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var altered Report
+	checkPackage(service.dir, &altered)
+	if altered.High != 1 || altered.PackageVerified {
+		t.Fatal("altered package not reported")
+	}
+	if connect().Code != 400 {
+		t.Fatal("changed script accepted")
 	}
 }

@@ -13,18 +13,27 @@ assert.match(text({primaryType:'Permit',message:{value:'4'}}),/право спи
 assert.match(text({method:'eth_signTypedData_v4',params:['0xab',JSON.stringify({primaryType:'PermitSingle',message:{details:{amount:String((1n<<160n)-1n)}}})]}),/НЕОГРАНИЧЕННЫЙ/)
 assert.match(text({primaryType:'PermitBatchTransferFrom',message:{permitted:[{amount:'1'},{amount:'2'}]}}),/Permit2/)
 assert.match(text({authorizationList:[]}),/7702/)
+assert.match(text({method:'wallet_sendCalls',params:[{calls:[{data:raw}]}]}),/НЕОГРАНИЧЕННЫЙ/)
+assert.match(text({method:'wallet_sendCalls',params:[{calls:Array(10).fill({data:raw})}]}),/не разобран/)
 for(const input of [null,'','bad',raw.slice(0,-1),raw+'0'.repeat(64),{value:1e30}]){
  assert.equal(review(input).level,1)
 }
 async function run(){
  const forwarded=[]
  const provider={request(x){forwarded.push(x);return 'mock'}}
- let approve=false
- const page={ethereum:provider,confirm:()=>approve}
- const ctx=vm.createContext({window:page,location:{origin:'https://test.invalid'}})
+ let approve=false,warnings=0
+ const handlers={},timers=[]
+ const page={ethereum:provider,confirm:()=>{warnings++;return approve},
+  addEventListener:(name,fn)=>{handlers[name]=fn},setTimeout:fn=>timers.push(fn)}
+ page.top=page
+ const location={origin:'https://test.invalid',protocol:'https:'}
+ const ctx=vm.createContext({window:page,location})
  const script="(()=>{'use strict';"+load('risk')+'\n'+load('watch')+'\n})()'
- assert.equal(vm.runInContext(script,ctx),'active')
- assert.equal(vm.runInContext(script,ctx),'active')
+ vm.runInContext(script,ctx)
+ const checked=provider.request
+ handlers.pageshow()
+ handlers.pointerdown()
+ assert.equal(provider.request,checked)
  await assert.rejects(provider.request(tx),{code:4001})
  assert.equal(forwarded.length,0)
  const read={method:'eth_chainId'}
@@ -34,6 +43,25 @@ async function run(){
  assert.equal(await provider.request(tx),'mock')
  assert.equal(forwarded[1],tx)
  assert.equal(forwarded.length,2)
+ assert.equal(warnings,2)
+ await assert.rejects(provider.request({method:'eth_sign'}),{code:4001})
+ page.top={location:{origin:'https://other.invalid'}}
+ await assert.rejects(provider.request(tx),{code:4001})
+ page.top=page
+ location.protocol='http:'
+ await assert.rejects(provider.request(tx),{code:4001})
+ location.protocol='https:'
+ assert.equal(warnings,2)
+ assert.equal(forwarded.length,2)
+ approve=false
+ const other={request:()=>{throw Error('must not forward')}}
+ handlers['eip6963:announceProvider']({detail:{provider:other}})
+ await assert.rejects(other.request({method:'eth_signTypedData_v4'}),{code:4001})
+ const late={request:()=>{throw Error('late')}}
+ page.ethereum={providers:[late,Object.freeze({request(){}})]}
+ timers.forEach(fn=>fn())
+ await assert.rejects(late.request({method:'wallet_sendCalls'}),{code:4001})
+ assert.equal(warnings,4)
  console.log('Approval, NFT, typed data, delegation, invalid payloads, rejection and forwarding OK')
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

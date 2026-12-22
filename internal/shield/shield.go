@@ -19,6 +19,7 @@ type Service struct {
 	mu        sync.Mutex
 	dir       string
 	roots     []root
+	browsers  []string
 	cache     map[string]cachedXPI
 	report    Report
 	announced map[string]bool
@@ -33,6 +34,7 @@ func (s *Service) Start(dir, home string, extra []string, paused func() bool, no
 	}
 	s.dir = dir
 	s.roots = locations(home, extra)
+	s.browsers = supportedBrowsers()
 	s.paused = paused
 	s.notify = notify
 	go func() {
@@ -55,6 +57,7 @@ func (s *Service) begin(full bool) {
 			cache = nil
 		}
 		r, next := scan(s.roots, cache)
+		checkPackage(s.dir, &r)
 		current := map[string]bool{}
 		for _, i := range r.Items {
 			if i.Level == 0 {
@@ -81,11 +84,12 @@ func (s *Service) View() Report {
 	v.IDs = len(ids)
 	v.Hashes = len(hashes)
 	v.Domains = domainCount
+	v.Browsers = s.browsers
 	return v
 }
 
 // Parent handlers authenticate the local UI token and check Origin first.
-// No caller-controlled filesystem paths, remote requests or browser navigation.
+// Connection can open only a verified local folder and built-in extension managers.
 func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	out := json.NewEncoder(w)
@@ -93,7 +97,7 @@ func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 		out.Encode(s.View())
 		return
 	}
-	var input struct{ Action, Host string }
+	var input struct{ Action, Host, Browser string }
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 	dec.DisallowUnknownFields()
 	if r.Method != "POST" || dec.Decode(&input) != nil {
@@ -110,20 +114,16 @@ func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Encode(map[string]string{"Matched": match(input.Host)})
-	case "wallet":
-		path, e := exportFiles(filepath.Join(s.dir, "Pulse Sign "+walletVersion), walletFiles())
+	case "connect", "export":
+		path, e := Export(filepath.Join(s.dir, extensionFolder))
 		if e != nil {
-			http.Error(w, "Не удалось проверить папку расширения. Изменённые файлы оставлены без изменений.", 400)
+			http.Error(w, "Не удалось проверить папку расширения. Проверь права и целостность файлов. Изменённые файлы оставлены без изменений.", 400)
 			return
 		}
-		out.Encode(map[string]string{"Path": path})
-	case "export":
-		path, e := Export(filepath.Join(s.dir, "Pulse Web "+filterVersion))
-		if e != nil {
-			http.Error(w, "Не удалось подготовить фильтр. Проверь права на папку Pulse или целостность существующих файлов.", 400)
-			return
-		}
-		out.Encode(map[string]string{"Path": path})
+		interactive := input.Action == "connect" && os.Getenv("PULSE_TEST_DIR") == ""
+		manager := interactive && showManager(input.Browser)
+		opened := interactive && !manager && openFolder(path) == nil
+		out.Encode(map[string]any{"Path": path, "Opened": opened, "Manager": manager})
 	default:
 		http.Error(w, "Неизвестный запрос", 400)
 	}

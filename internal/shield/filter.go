@@ -3,10 +3,10 @@ package shield
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,7 +23,7 @@ var packed []byte
 var notice []byte
 
 const domainCount = 119077
-const filterVersion = "1.4.0"
+const filterVersion = "1.6.0"
 
 var domainRE = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
@@ -64,12 +64,16 @@ func files() map[string][]byte {
 	raw, _ := json.Marshal(rules)
 	const manifest = `{
  "manifest_version":3,
- "name":"Pulse Guard · Web",
+ "name":"Pulse Guard",
  "version":"` + filterVersion + `",
- "minimum_chrome_version":"101",
- "description":"Local Web3 phishing filter. No browsing history, page scripts or wallet access.",
+ "minimum_chrome_version":"111",
+ "description":"Локальный фильтр фишинга и проверка запросов к совместимым EVM-кошелькам на веб-страницах.",
  "permissions":["declarativeNetRequest"],
- "action":{"default_title":"Pulse Guard","default_popup":"status.html"},
+ "action":{"default_title":"Pulse Guard · состояние защиты","default_popup":"popup.html"},
+ "content_scripts":[
+  {"matches":["https://*/*","http://*/*"],"exclude_matches":["http://127.0.0.1/*","http://localhost/*","http://[::1]/*"],"world":"MAIN","run_at":"document_start","all_frames":true,"js":["watch.js"]},
+  {"matches":["https://*/*","http://*/*"],"exclude_matches":["http://127.0.0.1/*","http://localhost/*","http://[::1]/*"],"world":"ISOLATED","run_at":"document_start","js":["status.js"]}
+ ],
  "declarative_net_request":{"rule_resources":[{"id":"phishing","enabled":true,"path":"rules.json"}]}
 }`
 	var filters strings.Builder
@@ -77,18 +81,33 @@ func files() map[string][]byte {
 	for _, h := range names {
 		filters.WriteString("||" + h + "^\n")
 	}
-	popup := fmt.Sprintf(`<!doctype html><meta charset="utf-8"><style>body{width:242px;background:#14172f;color:#eef6ff;font:14px/1.5 system-ui;padding:14px}strong{color:#7dfade;font-size:18px}</style><strong>Pulse Guard · Web</strong><p>Фильтр фишинга Web3<br>%d доменов · 22.12.2026</p>Список работает локально. Всегда проверяй адрес и права в окне кошелька.`, len(names))
-	return map[string][]byte{"manifest.json": []byte(manifest), "rules.json": raw, "status.html": []byte(popup), "domains.txt": []byte(filters.String()), "NOTICE.txt": notice}
+	return map[string][]byte{
+		"manifest.json": []byte(manifest), "rules.json": raw, "domains.txt": []byte(filters.String()), "NOTICE.txt": notice,
+		"popup.html": popupHTML, "popup.js": popup, "status.js": status,
+		"watch.js": []byte("(()=>{\n'use strict'\n" + string(Risk) + "\n" + watch + "\n})()"),
+	}
 }
 
 var exportLock sync.Mutex
 
-// Never load an existing folder as trusted extension code. Accept only the
-// exact packaged content and Chrome's generated metadata.
-func Export(path string) (string, error) {
-	return exportFiles(path, files())
+const extensionFolder = "Pulse Guard Browser " + filterVersion
+
+type fileInfo struct {
+	size   int64
+	digest [sha256.Size]byte
 }
-func exportFiles(path string, content map[string][]byte) (string, error) {
+
+var packaged = sync.OnceValue(func() map[string]fileInfo {
+	out := map[string]fileInfo{}
+	for name, data := range files() {
+		out[name] = fileInfo{int64(len(data)), sha256.Sum256(data)}
+	}
+	return out
+})
+
+// The folder may already be loaded in another application. Never overwrite an
+// unexpected file. Only browser-generated metadata and Finder metadata are exempt.
+func Export(path string) (string, error) {
 	exportLock.Lock()
 	defer exportLock.Unlock()
 	if _, e := os.Lstat(path); os.IsNotExist(e) {
@@ -97,41 +116,76 @@ func exportFiles(path string, content map[string][]byte) (string, error) {
 			return "", err
 		}
 		defer os.RemoveAll(tmp)
-		for name, b := range content {
-			if err = os.WriteFile(filepath.Join(tmp, name), b, 0600); err != nil {
+		for name, data := range files() {
+			if err = os.WriteFile(filepath.Join(tmp, name), data, 0600); err != nil {
 				return "", err
 			}
 		}
 		if err = os.Rename(tmp, path); err != nil {
 			return "", err
 		}
-		return path, nil
 	}
-	mismatch := errors.New("filter modified")
-	if fi, e := os.Lstat(path); e != nil || !fi.IsDir() {
-		return "", mismatch
-	}
-	list, e := os.ReadDir(path)
-	if e != nil {
-		return "", e
-	}
-	for _, f := range list {
-		if f.Name() == "_metadata" && f.IsDir() {
-			continue
-		}
-		expected, ok := content[f.Name()]
-		i, e := f.Info()
-		if !ok || e != nil || !i.Mode().IsRegular() || i.Size() != int64(len(expected)) {
-			return "", mismatch
-		}
-		data, e := os.ReadFile(filepath.Join(path, f.Name()))
-		if e != nil || !bytes.Equal(expected, data) {
-			return "", mismatch
-		}
-		delete(content, f.Name())
-	}
-	if len(content) > 0 {
-		return "", mismatch
+	if err := verifyFolder(path); err != nil {
+		return "", err
 	}
 	return path, nil
+}
+
+func verifyFolder(path string) error {
+	mismatch := errors.New("browser package modified")
+	if fi, e := os.Lstat(path); e != nil || !fi.IsDir() {
+		return mismatch
+	}
+	expected := packaged()
+	dir, e := os.Open(path)
+	if e != nil {
+		return e
+	}
+	defer dir.Close()
+	list, e := dir.ReadDir(len(expected) + 3)
+	if e != nil {
+		return e
+	}
+	count := 0
+	for _, f := range list {
+		if f.Name() == "_metadata" && f.IsDir() || f.Name() == ".DS_Store" && f.Type().IsRegular() {
+			continue
+		}
+		info, ok := expected[f.Name()]
+		i, e := f.Info()
+		if !ok || e != nil || !i.Mode().IsRegular() || i.Size() != info.size {
+			return mismatch
+		}
+		fd, err := os.Open(filepath.Join(path, f.Name()))
+		if err != nil {
+			return err
+		}
+		hash := sha256.New()
+		n, err := io.Copy(hash, io.LimitReader(fd, info.size+1))
+		fd.Close()
+		if err != nil || n != info.size || !bytes.Equal(hash.Sum(nil), info.digest[:]) {
+			return mismatch
+		}
+		count++
+	}
+	if count != len(expected) {
+		return mismatch
+	}
+	return nil
+}
+
+func checkPackage(dir string, r *Report) {
+	path := filepath.Join(dir, extensionFolder)
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return
+	}
+	if verifyFolder(path) == nil {
+		r.PackageVerified = true
+		return
+	}
+	r.High++
+	r.Checked++
+	issue := Item{Browser: "Pulse", Profile: "Папка расширения", ID: "Pulse Guard", Name: "Pulse Guard", Version: filterVersion, Level: 2,
+		Reason: "Целостность расширения не подтверждена. Проверь доступ к папке и отключи эту копию в браузере до проверки."}
+	r.Items = append([]Item{issue}, r.Items...)
 }

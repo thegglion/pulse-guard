@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Pulse Guard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;width:335px;padding:18px;background:radial-gradient(ellipse at 90% 0,#22355e,transparent 58%),#12162c;font:14px/1.48 system-ui;color:#f5f7ff}
+header,section{display:flex;align-items:center;gap:12px}header{font-weight:680;letter-spacing:-.4px;font-size:19px;margin-bottom:8px}svg{color:#77f3db}
+small{font-size:12px;font-weight:450;color:#b9c9e6;letter-spacing:0;margin-left:auto}
+section{padding:14px 0;align-items:baseline;border-bottom:1px solid #cde2ff23}
+section:before{content:'';flex:none;width:8px;height:8px;border-radius:100%;background:#a0b0ce}
+.ok:before{background:#75efd7;box-shadow:0 0 12px #58f6dc75}.warn:before{background:#ffbf7e}
+p{margin:3px 0 0;font-size:13px;color:#cad7f6}.warn p{color:#ffcf9f}
+footer{font-size:12px;color:#b7c7e7;margin-top:14px}
+</style>
+<header><svg width="26" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5.5V12q1 7 8.5 10 7.5-3 8.5-10V5.5Z"/><path d="m8 12 3 3 5-6"/></svg>Pulse Guard<small id="version"></small></header>
+<section><div><b>Фильтр фишинга</b><p id="filter">Проверяю правила…</p></div></section>
+<section><div><b>Эта вкладка</b><p id="tab">Проверяю доступ…</p></div></section>
+<section><div><b>Запросы к кошельку</b><p id="wallet">Проверяю подключение…</p></div></section>
+<footer>Страница может обойти проверку или подделать сигнал. Всегда сверяй сайт, сеть, сумму и адреса в самом кошельке.</footer>
+<script src="popup.js"></script>
+</html>

@@ -226,7 +226,7 @@ func handleMCP(dir string, r message) (any, int, string) {
 		default:
 			ver = "2025-11-25"
 		}
-		return obj{"protocolVersion": ver, "capabilities": obj{"tools": obj{}}, "serverInfo": obj{"name": "pulse", "version": "1.5.0"}}, 0, ""
+		return obj{"protocolVersion": ver, "capabilities": obj{"tools": obj{}}, "serverInfo": obj{"name": "pulse", "version": "1.6.0"}}, 0, ""
 	case "ping":
 		return obj{}, 0, ""
 	case "tools/list":

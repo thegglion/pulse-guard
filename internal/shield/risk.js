@@ -29,7 +29,19 @@ function pulseReview(input) {
  const method=x.method||''
  if(['eth_sign','personal_sign'].includes(method))return result(2,'Подпись сообщения',['Проверь назначение подписи и сайт. Pulse не определяет, где подпись будет использована.'])
  if(['wallet_signAuthorization','eth_signAuthorization'].includes(method))return result(2,'Делегирование прав аккаунта',['Код другого контракта может получить управление аккаунтом.'])
- if(method==='wallet_sendCalls')return result(2,'Пакет операций',['Проверь каждое действие отдельно. В пакете могут быть скрыты разрешения.'])
+ if(method==='wallet_addEthereumChain')return result(2,'Добавление сети',['Новая сеть может направить запросы на чужой RPC-сервер. Проверь адрес узла и ID сети в кошельке.'])
+ if(['wallet_requestPermissions','wallet_grantPermissions'].includes(method))return result(2,'Запрос прав кошелька',['Проверь, к каким аккаунтам и действиям запрашивается доступ.'])
+ if(method==='wallet_sendCalls'){
+  const group=x.params?.[0],calls=group?.calls
+  if(!Array.isArray(calls)||!calls.length||calls.length>8)return result(2,'Пакет операций не разобран',['Отмени запрос и проверь каждое действие отдельно.'])
+  const lines=['Сеть · '+(group.chainId==null?'не указана':num(group.chainId))]
+  for(let i=0;i<calls.length;i++){
+   const call=calls[i]
+   const item=pulseReview({method:'eth_sendTransaction',params:[call]})
+   lines.push((i+1)+'. '+item.title,...item.lines)
+  }
+  return result(2,'Пакет операций · '+calls.length,lines)
+ }
  if(method.startsWith('eth_signTypedData')){
   const p=x.params
   x=parse(Array.isArray(p)?p.find(v=>typeof v==='object'||typeof v==='string'&&v.trim().startsWith('{')):null)

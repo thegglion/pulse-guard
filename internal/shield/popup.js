@@ -1,11 +1,31 @@
 'use strict'
-const statusLine=document.getElementById('status')
-document.querySelector('button').onclick=async()=>{
- statusLine.textContent='Проверяю…'
+document.getElementById('version').textContent='v'+chrome.runtime.getManifest().version
+function show(id,text,tone=''){
+ const el=document.getElementById(id)
+ el.textContent=text
+ el.closest('section').className=tone
+}
+async function inspectRules(){
+ try{
+  const ids=await chrome.declarativeNetRequest.getEnabledRulesets()
+  if(ids.includes('phishing'))return show('filter','Включён · локальные правила Web3','ok')
+ }catch{}
+ show('filter','Работа фильтра не подтверждена. Проверь расширение в браузере.','warn')
+}
+async function inspectTab(){
  try{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
-  if(!tab.url?.startsWith('https://'))throw Error()
-  const [report]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',files:['watch.js']})
-  statusLine.textContent=report.result==='active'?'Проверка подключена к текущему провайдеру до перезагрузки. Сверяй детали в кошельке.':report.result==='missing'?'Провайдер window.ethereum не найден.':'Подключение не подтверждено. Используй ручную проверку в Pulse.'
- }catch{statusLine.textContent='Нужна открытая HTTPS-страница с кошельком и доступ к этой вкладке.'}
+  const {state,https,lookalike}=await chrome.tabs.sendMessage(tab.id,'pulse-status',{frameId:0})
+  if(lookalike)show('tab','Домен похож на подделку под кошелёк.','warn')
+  else if(!https)show('tab','HTTP · перехваченные запросы подписи блокируются.','warn')
+  else show('tab','Модуль вкладки загружен','ok')
+  if(state==='seen')return show('wallet','Обнаружен совместимый EVM-провайдер. Проверка запускается автоматически.')
+  if(state==='waiting')return show('wallet','Провайдер пока не найден. Включать вручную не нужно.')
+  show('wallet','Проверка ограничена. Разбери запрос вручную в Pulse.','warn')
+ }catch{
+  show('tab','Нет доступа. Обнови страницу и проверь доступ расширения к сайту.','warn')
+  show('wallet','Проверка не подтверждена. На служебных страницах она недоступна.')
+ }
 }
+inspectRules()
+inspectTab()

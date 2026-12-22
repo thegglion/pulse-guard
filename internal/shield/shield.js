@@ -56,6 +56,10 @@ window.PulseShield=(()=>{
  #webPulse details{margin-top:10px}
  #webPulse summary{cursor:pointer;color:#afdefd}
  #webPulse ul,#webPulse ol{padding-left:20px;margin:10px 0;color:#d4def2;font-size:13px}
+ #webPulse .wpConnect{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ #webPulse .wpConnect div{flex:1;min-width:195px}
+ #webPulse .wpConnect small{display:block}
+ #wpBrowser{background:#161b39;color:#fff;border:1px solid #99b4e244;padding:8px 10px;border-radius:10px;font:inherit}
  #wpList{max-height:332px;overflow:auto;scrollbar-gutter:stable}
  #wpURLResult,#wpRisk{overflow-wrap:anywhere}
  #wpTx{display:block;width:100%;margin:12px 0;padding:12px;border-radius:12px;background:#0d1426a8;color:#eef6ff;font:13px/1.5 monospace;border:1px solid #b0cdf23b;resize:vertical;min-height:74px;max-height:210px}
@@ -76,8 +80,10 @@ window.PulseShield=(()=>{
  <div><small>Опасные совпадения</small><b id="wpH">—</b></div>
  <div><small>Требуют проверки</small><b id="wpR">—</b></div>
  <div><small>Пропуски</small><b id="wpS">—</b></div></div>
- <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="sign" aria-expanded="false">Проверить подпись</button><button type="button" data-w="block" aria-expanded="false">Фильтр сайтов</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
- <small style="display:block;margin-top:10px">Блокировка сайтов работает только с фильтром в браузере.</small>
+ <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="sign" aria-expanded="false">Проверить подпись</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
+ <div class="wpConnect"><div><b>Pulse Guard для браузера</b><small>Фильтр сайтов и проверка подписей EVM на доступных вкладках</small><small class="wpCool" id="wpIntegrity" hidden>Файлы проверены · статус вкладки смотри в браузере</small></div>
+ <select id="wpBrowser" aria-label="Браузер для подключения" hidden></select>
+ <button type="button" class="primary" data-w="block" aria-controls="wp-block" aria-expanded="false" id="wpExport">Подключить браузер</button></div>
  <div id="wpProblem" role="alert" class="wpWarn"></div>
  <div class="wpBox" id="wp-report" hidden><p>Файлы могут остаться от прошлых версий и отключённых дополнений. Разрешения показывают возможности расширения. Сверь ID и издателя в браузере.</p>
  <div id="wpList"></div>
@@ -92,23 +98,20 @@ window.PulseShield=(()=>{
  <div class="wpActions"><button type="button" class="primary" id="wpReview">Разобрать запрос</button><button type="button" id="wpReset">Очистить</button></div>
  <div id="wpRisk" role="status" hidden></div>
  <p>Название метода не подтверждает поведение контракта. Pulse не симулирует транзакции. Всегда сверяй сеть, адреса и сумму в самом кошельке.</p>
- <details><summary>Предупреждения в Chrome и Edge · по клику на вкладке</summary>
- <p>Это отдельное расширение. Загрузи подготовленную папку как распакованное расширение в менеджере браузера, если локальная установка разрешена. Открой сайт по HTTPS и нажми «Pulse Guard · Подписи» → «Включить на этой вкладке».</p>
- <p>До перезагрузки вкладки проверяются прямые запросы через window.ethereum.request. Отмена останавливает такой запрос. Сайт может обойти или имитировать предупреждение. Другие провайдеры, iframe, WalletConnect и ранее сохранённые методы могут оставаться вне проверки.</p>
- <div class="wpSearch"><button id="wpWallet" type="button">Подготовить расширение</button><button type="button" id="wpWalletCopy" hidden>Скопировать путь</button></div>
- <code id="wpWalletPath"></code></details></div>
- <div class="wpBox" id="wp-block" hidden><b>Блокировка фишинга Web3</b><p id="wpCount"></p>
- <p>Для блокировки нужно подключить фильтр в каждом браузере. Pulse не видит, включён ли он. Фильтр работает без чтения страниц, кошелька и истории.</p>
- <div class="wpSearch"><button class="primary" type="button" id="wpExport">Подготовить фильтр</button><button type="button" id="wpCopy" hidden>Скопировать путь</button></div>
- <code id="wpPath"></code>
- <ol><li>В Chrome открой <code>chrome://extensions</code>, в Edge — <code>edge://extensions</code>, в Brave — <code>brave://extensions</code>.</li>
- <li>Если браузер допускает локальные расширения, включи режим разработчика, выбери «Загрузить распакованное расширение» и укажи подготовленную папку Pulse Web. Не загружай папки из посторонних источников.</li>
- <li>Проверь, что Pulse Guard · Web включён без ошибок. Список статический. При смене даты базы замени фильтр в браузере.</li></ol>
- <p>Для Firefox с uBlock Origin можно импортировать файл <code>domains.txt</code> из этой папки в «Мои фильтры» и применить изменения.</p></div>
+ </div>
+ <div class="wpBox" id="wp-block" hidden>
+ <b id="wpConnectStatus" role="status">Готовлю расширение…</b>
+ <div class="wpSearch"><code id="wpPath"></code><button type="button" id="wpCopy" hidden>Скопировать путь</button></div>
+ <ol><li>В выбранном профиле открой управление расширениями, если оно не открылось само. Для Chrome это <code>chrome://extensions</code>, Edge — <code>edge://extensions</code>, Brave — <code>brave://extensions</code>.</li>
+ <li>Если локальная установка разрешена, включи режим разработчика, нажми «Загрузить распакованное расширение» и выбери папку выше. Не перемещай её после установки.</li>
+ <li>Разреши доступ на всех сайтах, обнови уже открытые вкладки и проверь статус через значок Pulse Guard. После проверки отключи старые Pulse Sign и Pulse Web, если они были установлены.</li></ol>
+ <p>Один раз для каждого профиля. Расширение запускает проверку на доступных HTTP и HTTPS страницах даже при закрытом Pulse. Данные не отправляются в Pulse. Включение подтверждает сам браузер.</p>
+ <details><summary>Покрытие и Firefox</summary><p id="wpCount"></p>
+ <p>Для Firefox с uBlock Origin можно импортировать <code>domains.txt</code> из этой папки в «Мои фильтры». Это только список блокировки.</p></details></div>
  <div class="wpBox" id="wp-help" hidden>
  <div><b class="wpCool">Наблюдение в Pulse</b><p id="wpRules"></p><p>Guard замечает прямой запуск командных процессов браузером, изменения автозапуска, сетевую активность и нагрузку в простое. Короткие запуски между замерами могут быть пропущены.</p></div>
  <div><b class="wpCool">Системная защита</b><p id="wpOS"></p></div>
- <div><b class="wpWarn">Требует подключения</b><p>Браузерный фильтр блокирует запросы к доменам из снимка MetaMask. Новый фишинг или вредоносный код на другом сайте может пройти.</p></div>
+ <div><b class="wpWarn">Требует подключения</b><p>Браузерный фильтр блокирует запросы к доменам из снимка MetaMask. Совместимые запросы EVM проверяются автоматически. Для перехваченных подписей блокируются HTTP, чужие фреймы и eth_sign. Сайт может обойти предупреждение. Другие кошельки и новые атаки могут остаться без проверки.</p></div>
  <div><b class="wpWarn">Вне контроля Pulse</b><p>Раздел «Проверить подпись» разбирает запросы approve, Permit, Permit2 и права NFT. Guard не видит экран кошелька, не отзывает права и не отменяет переводы. Обновляй браузер, сверяй сеть, адрес получателя, лимит и получателя разрешения. Никогда не вводи фразу восстановления на сайте.</p></div>
  </div>`
  function clearReview(){
@@ -127,6 +130,7 @@ window.PulseShield=(()=>{
  box.hidden=!open
  if(open)enter(box)
  }
+ $('wpExport').textContent=id==='block'?'Свернуть':'Подключить браузер'
  if(id==='sites')$('wpURL').focus()
  if(id!=='sign')clearReview()
  }
@@ -136,6 +140,13 @@ window.PulseShield=(()=>{
  $('wpTime').textContent=(r.Paused?'Проверки на паузе':r.Running?'Проверяю расширения…':r.At?'Проверено в '+new Date(r.At*1000).toLocaleTimeString('ru-RU'):'Ожидание проверки')+' · Профилей с расширениями: '+r.Profiles
  for(const [id,n] of Object.entries({wpN:r.Checked,wpH:r.High,wpR:r.Review,wpS:r.Skipped})){
  const el=$(id);el.textContent=r.At?n:'—';el.className=n&&r.At?(id==='wpH'?'wpHot':id==='wpN'?'wpCool':'wpWarn'):''
+ }
+ $('wpIntegrity').hidden=!r.PackageVerified
+ const browsers=$('wpBrowser')
+ if(!browsers.options.length&&r.Browsers?.length){
+ for(const name of r.Browsers)browsers.add(new Option(name,name))
+ browsers.add(new Option('Другой',''))
+ browsers.hidden=false
  }
  $('wpCount').textContent=r.Domains.toLocaleString('ru-RU')+' доменов и их поддомены · база MetaMask от 22.12.2026.'
  $('wpRules').textContent='Каждые 5 минут проверяются манифесты в стандартных профилях Chromium и Firefox. В базе Socket '+r.IDs+' ID и '+r.Hashes+' хешей XPI, включая связанные расширения. Отдельно проверяются Trust Wallet 2.68, подозрительные названия и сочетания разрешений.'
@@ -218,25 +229,25 @@ window.PulseShield=(()=>{
  out.textContent=[r.title,...r.lines].join('\n')
  out.hidden=false;enter(out)
  }
- $('wpWallet').onclick=async()=>{
- try{$('wpWalletPath').textContent=(await api('shield',{Action:'wallet'})).Path;$('wpWalletCopy').hidden=false}
- catch(e){$('wpWalletPath').textContent=e.message;$('wpWalletCopy').hidden=true}
- }
- $('wpWalletCopy').onclick=async()=>{
- try{await navigator.clipboard.writeText($('wpWalletPath').textContent);$('wpWalletCopy').textContent='Путь скопирован'}catch{$('wpWalletCopy').textContent='Выдели путь ниже'}
- }
  $('wpURL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check()}}
  $('wpURL').oninput=()=>{$('wpURLResult').textContent=''}
  $('wpURL').addEventListener('paste',()=>{setTimeout(()=>{if($('wpURL').value.trim())check()},0)})
+ $('wpBrowser').onchange=()=>{if(!$('wp-block').hidden)select('')}
  $('wpExport').onclick=async()=>{
- const b=$('wpExport');b.disabled=true
+ if(!$('wp-block').hidden){select('');return}
+ const b=$('wpExport'),result=$('wpConnectStatus')
+ b.disabled=true;$('wpBrowser').disabled=true
+ result.textContent='Готовлю и проверяю файлы…'
+ $('wpPath').textContent='';$('wpCopy').hidden=true
+ select('block')
  try{
- const data=await api('shield',{Action:'export'})
+ const data=await api('shield',{Action:'connect',Browser:$('wpBrowser').value})
  $('wpPath').textContent=data.Path
+ $('wpCopy').textContent='Скопировать путь'
  $('wpCopy').hidden=false
- b.textContent='Проверить файлы'
- }catch(e){$('wpPath').textContent=e.message;$('wpCopy').hidden=true}
- finally{b.disabled=false}
+ result.textContent=data.Manager?'Файлы проверены. Подтверди установку в браузере.':data.Opened?'Папка открыта. Выбери её в браузере.':'Файлы проверены. Скопируй путь для установки.'
+ }catch(e){result.textContent=e.message}
+ finally{b.disabled=false;$('wpBrowser').disabled=false}
  }
  $('wpCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('wpPath').textContent);$('wpCopy').textContent='Путь скопирован'}catch{$('wpCopy').textContent='Выдели путь ниже'}

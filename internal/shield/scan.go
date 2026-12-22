@@ -48,6 +48,8 @@ type Item struct {
 	Level                                       int
 }
 type Report struct {
+	PackageVerified                                                bool
+	Browsers                                                       []string
 	At                                                             int64
 	Running, Paused                                                bool
 	Checked, Skipped, Profiles, High, Review, IDs, Hashes, Domains int
@@ -154,6 +156,16 @@ func classify(i *Item, m manifest, hash string) {
 			i.Reason = "Доступ к cookies и широкому кругу сайтов."
 		case broad && p["nativeMessaging"]:
 			i.Reason = "Доступ к сайтам и связь с локальными программами."
+		case broad && p["management"]:
+			i.Reason = "Широкий доступ к сайтам и управление другими расширениями. Проверь издателя и необходимость прав."
+		case p["proxy"] && (broad || p["webRequest"]):
+			i.Reason = "Управление прокси вместе с доступом к запросам или сайтам. Проверь, доверяешь ли ты этому сервису."
+		case broad && p["downloads.open"]:
+			i.Reason = "Доступ к сайтам и возможность открывать загруженные файлы."
+		case broad && p["clipboardWrite"]:
+			i.Reason = "Расширение может записывать в буфер обмена на разных сайтах. Перепроверяй адреса после вставки."
+		case broad && p["webRequestBlocking"]:
+			i.Reason = "Может менять сетевые запросы на разных сайтах. Проверь назначение расширения."
 		case broad && p["clipboardRead"]:
 			i.Reason = "Доступ к сайтам и чтение буфера обмена."
 		}
