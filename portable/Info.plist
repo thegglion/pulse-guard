@@ -5,7 +5,7 @@
 <key>CFBundleExecutable</key><string>Pulse</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIdentifier</key><string>com.github.thegglion.pulse-guard</string>
-<key>CFBundleVersion</key><string>140</string>
-<key>CFBundleShortVersionString</key><string>1.4.0</string>
+<key>CFBundleVersion</key><string>141</string>
+<key>CFBundleShortVersionString</key><string>1.4.1</string>
 <key>LSUIElement</key><true/>
 </dict></plist>

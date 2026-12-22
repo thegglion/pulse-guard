@@ -55,6 +55,7 @@ type Report struct {
 }
 type manifest struct {
 	Name, Version string
+	Locale        string `json:"default_locale"`
 	Permissions   []string
 	Hosts         []string                            `json:"host_permissions"`
 	Scripts       []struct{ Matches []string }        `json:"content_scripts"`
@@ -279,12 +280,14 @@ func (s *scanner) load(dir, path string, xpi bool) (m manifest, hash string, ok 
 	if e != nil || int64(len(b)) != info.Size() {
 		return
 	}
+	var archive *zip.Reader
 	if xpi {
 		hash = fmt.Sprintf("%x", sha256.Sum256(b))
 		z, e := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 		if e != nil {
 			return m, hash, false
 		}
+		archive = z
 		x, e := z.Open("manifest.json")
 		if e != nil {
 			return m, hash, false
@@ -296,6 +299,9 @@ func (s *scanner) load(dir, path string, xpi bool) (m manifest, hash string, ok 
 		}
 	}
 	ok = json.Unmarshal(b, &m) == nil && m.Version != ""
+	if ok && strings.HasPrefix(m.Name, "__MSG_") {
+		s.resolveName(root, filepath.Dir(path), archive, &m)
+	}
 	return
 }
 
