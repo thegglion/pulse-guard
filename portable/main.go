@@ -89,6 +89,10 @@ func preferences(w http.ResponseWriter, r *http.Request) {
 	style.Lock()
 	defer style.Unlock()
 	if r.Method == "POST" {
+		if style.path == "" {
+			http.Error(w, "config", 500)
+			return
+		}
 		var d Style
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&d) != nil || d.Scale < 75 || d.Scale > 175 {
 			http.Error(w, "settings", 400)
@@ -351,6 +355,9 @@ func handler(host, key string, quit func()) http.Handler {
 		}
 		if r.URL.Path == "/stop" && r.Method == "POST" {
 			w.Write([]byte("ok"))
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
 			go quit()
 			return
 		}
