@@ -65,7 +65,7 @@ func setupURL(dir, name string) string {
 		return ""
 	}
 	path := filepath.Join(dir, "Pulse Guard Setup 1.6.1.html")
-	data := bytes.ReplaceAll(guide, []byte("__PACKAGE__"), []byte(extensionFolder))
+	data := bytes.ReplaceAll(bytes.ReplaceAll(guide, []byte("\r\n"), []byte("\n")), []byte("__PACKAGE__"), []byte(extensionFolder))
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err == nil {
 		_, err = file.Write(data)

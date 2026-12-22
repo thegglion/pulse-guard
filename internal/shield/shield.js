@@ -1,7 +1,7 @@
 ;
 window.PulseShield=(()=>{
  const $=id=>document.getElementById(id)
- let api,root,win,scanTimer,last
+ let api,root,win,scanTimer,last,lastPaused,solutions,sequence=0
  const css=document.createElement('style')
  css.textContent=`
  body{isolation:isolate}
@@ -60,6 +60,18 @@ window.PulseShield=(()=>{
  #webPulse .wpConnect div{flex:1;min-width:195px}
  #webPulse .wpConnect small{display:block}
  #wpBrowser{background:#161b39;color:#fff;border:1px solid #99b4e244;padding:8px 10px;border-radius:10px;font:inherit}
+ #webPulse .wpProfile small,#wpIntegrity{display:block}
+ #webPulse .wpProfile{margin:5px 0;overflow-wrap:anywhere}
+ #webPulse .wpProfile b{font-size:14px;letter-spacing:-.15px}
+ #webPulse .wpProfile b:before{content:'';display:inline-block;width:7px;height:7px;border-radius:99px;background:currentColor;margin:0 6px 1px 0}
+ #webPulse .wpCell details{margin-top:5px}
+ #webPulse .wpCell details[open],#wpRepairBox[open]{background:#090f2477;border-radius:12px;padding:12px}
+ #webPulse .wpCell details[open] p{margin:8px 0}
+ #webPulse .wpCell details>button{margin-top:10px}
+ #webPulse #wpAll{min-width:auto;width:16px;height:16px;accent-color:#74eed7;vertical-align:middle}
+ #webPulse #wpFeedback{margin:12px 0;padding:12px;background:#0b1738b8;border:1px solid #80d5ff3b;border-radius:10px;overflow-wrap:anywhere}
+ #webPulse .wpSearch code{user-select:all;flex:1;min-width:145px}
+ #webPulse .wpConnect{padding-top:12px;border-top:1px solid #ccdeff22}
  #wpList{max-height:332px;overflow:auto;scrollbar-gutter:stable}
  #wpURLResult,#wpRisk{overflow-wrap:anywhere}
  #wpTx{display:block;width:100%;margin:12px 0;padding:12px;border-radius:12px;background:#0d1426a8;color:#eef6ff;font:13px/1.5 monospace;border:1px solid #b0cdf23b;resize:vertical;min-height:74px;max-height:210px}
@@ -80,12 +92,18 @@ window.PulseShield=(()=>{
  <div><small>Опасные совпадения</small><b id="wpH">—</b></div>
  <div><small>Требуют проверки</small><b id="wpR">—</b></div>
  <div><small>Пропуски</small><b id="wpS">—</b></div></div>
- <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="sign" aria-expanded="false">Проверить подпись</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
- <div class="wpConnect"><div><b>Pulse Guard для браузера</b><small>Фильтр сайтов и проверка подписей EVM на доступных вкладках</small><small class="wpCool" id="wpIntegrity" hidden>Файлы проверены · статус вкладки смотри в браузере</small></div>
+ <div class="wpActions"><button type="button" id="wpSolutions" data-w="report" aria-expanded="false">Решения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="sign" aria-expanded="false">Проверить подпись</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
+ <div class="wpConnect"><div><b>Pulse Guard для браузера</b><div id="wpProfiles" aria-live="polite"></div><small class="wpCool" id="wpIntegrity" hidden>Файлы готовы · установка в профиле не подтверждена</small></div>
  <select id="wpBrowser" aria-label="Браузер для подключения" hidden></select>
  <button type="button" class="primary" data-w="block" aria-controls="wp-block" aria-expanded="false" id="wpExport">Подключить браузер</button></div>
+ <details id="wpRepairBox" hidden><summary class="wpHot">Восстановить файлы Pulse Guard</summary>
+ <p>Отключи расширение. Pulse сохранит существующую папку рядом в «Pulse Browser Backup» и создаст проверенную копию. Сторонние расширения и настройки браузера останутся без изменений.</p>
+ <button type="button" id="wpRepair">Восстановить из Pulse</button></details>
+ <div id="wpFeedback" role="status" hidden></div>
  <div id="wpProblem" role="alert" class="wpWarn"></div>
- <div class="wpBox" id="wp-report" hidden><p>Файлы могут остаться от прошлых версий и отключённых дополнений. Разрешения показывают возможности расширения. Сверь ID и издателя в браузере.</p>
+ <div class="wpBox" id="wp-report" hidden>
+ <div class="wpActions"><b>Что требует внимания</b><label><input id="wpAll" type="checkbox"> Все расширения</label><button type="button" id="wpRecheck">Перепроверить</button></div>
+ <p id="wpCountInfo"></p>
  <div id="wpList"></div>
  <p class="wpWarn" id="wpTip" hidden>Если найдено опасное совпадение, не подписывай операции. Отключи расширение в браузере и проверь кошелёк с доверенного устройства.</p></div>
  <div class="wpBox" id="wp-sites" hidden><b>Проверка без открытия сайта</b><p>Проверяется только домен. Путь и параметры не сохраняются. Не вставляй ключи и фразы восстановления.</p>
@@ -130,7 +148,7 @@ window.PulseShield=(()=>{
  box.hidden=!open
  if(open)enter(box)
  }
- $('wpExport').textContent=id==='block'?'Свернуть':'Подключить браузер'
+ $('wpExport').textContent=id==='block'?'Свернуть':$('wpExport').dataset.label||'Подключить браузер'
  if(id==='sites')$('wpURL').focus()
  if(id!=='sign')clearReview()
  }
@@ -138,10 +156,11 @@ window.PulseShield=(()=>{
  root.classList.toggle('wpBusy',r.Running)
  $('wpRun').disabled=r.Running||r.Paused
  $('wpTime').textContent=(r.Paused?'Проверки на паузе':r.Running?'Проверяю расширения…':r.At?'Проверено в '+new Date(r.At*1000).toLocaleTimeString('ru-RU'):'Ожидание проверки')+' · Профилей с расширениями: '+r.Profiles
- for(const [id,n] of Object.entries({wpN:r.Checked,wpH:r.High,wpR:r.Review,wpS:r.Skipped})){
+ for(const [id,n] of Object.entries({wpN:r.Checked,wpH:r.High,wpR:r.Review,wpS:r.Skipped+r.StatusGaps})){
  const el=$(id);el.textContent=r.At?n:'—';el.className=n&&r.At?(id==='wpH'?'wpHot':id==='wpN'?'wpCool':'wpWarn'):''
  }
- $('wpIntegrity').hidden=!r.PackageVerified
+ $('wpRecheck').disabled=r.Running||r.Paused
+ $('wpRepair').disabled=r.Running||r.Paused
  const browsers=$('wpBrowser')
  if(!browsers.options.length&&r.Browsers?.length){
  for(const name of r.Browsers)browsers.add(new Option(name,name))
@@ -151,28 +170,29 @@ window.PulseShield=(()=>{
  $('wpCount').textContent=r.Domains.toLocaleString('ru-RU')+' доменов и их поддомены · база MetaMask от 22.12.2026.'
  $('wpRules').textContent='Каждые 5 минут проверяются манифесты в стандартных профилях Chromium и Firefox. В базе Socket '+r.IDs+' ID и '+r.Hashes+' хешей XPI, включая связанные расширения. Отдельно проверяются Trust Wallet 2.68, подозрительные названия и сочетания разрешений.'
  $('wpTip').hidden=!r.High
- if(last!==r.At){
- const list=$('wpList');list.replaceChildren()
- for(const i of r.Items||[]){
- const row=document.createElement('div')
- row.className='wpCell '+(i.Level===2?'wpHot':i.Level?'wpWarn':'')
- const b=document.createElement('b'),sub=document.createElement('small'),reason=document.createElement('p')
- b.textContent=(i.Level===2?'Опасное совпадение · ':i.Level?'Проверь · ':'')+i.Name+' '+i.Version
- sub.textContent=[i.Browser,i.Profile,i.ID].join(' · ')
- reason.textContent=i.Reason
- row.append(b,sub);if(i.Reason)row.append(reason)
- list.append(row)
- }
- if(!list.childElementCount)list.textContent='Доступных версий расширений пока нет.'
+ if(last!==r.Revision||lastPaused!==r.Paused){
+ lastPaused=r.Paused
+ solutions(r)
  if(r.High&&!root.querySelector('[aria-expanded=true]'))select('report')
- last=r.At
+ last=r.Revision
  }
  clearTimeout(scanTimer)
  scanTimer=setTimeout(()=>{if(!root.hidden&&!document.hidden)refresh()},r.Running?950:20000)
  }
  async function refresh(scan=false){
- try{paint(await api('shield',scan?{Action:'scan'}:undefined));$('wpProblem').textContent=''}
- catch(e){$('wpRun').disabled=false;$('wpProblem').textContent='Проверка расширений недоступна. Повтори попытку.'}
+ const n=++sequence
+ const action=scan===true?'scan':scan
+ try{
+ const r=await api('shield',action?{Action:action}:undefined)
+ if(n!==sequence)return
+ paint(r);$('wpProblem').textContent=''
+ return r
+ }catch(e){
+ if(n!==sequence)return
+ $('wpRun').disabled=false
+ $('wpProblem').textContent=action==='repair'?e.message:'Проверка расширений недоступна. Повтори попытку.'
+ if(action==='repair')$('wpFeedback').hidden=true
+ }
  }
  async function check(){
  const out=$('wpURLResult')
@@ -184,7 +204,7 @@ window.PulseShield=(()=>{
  const host=u.hostname.toLowerCase().replace(/\.$/,'')
  const d=await api('shield',{Action:'domain',Host:host})
  if(raw!==$('wpURL').value.trim())return
- if(d.Matched){out.className='wpHot';out.textContent='Не открывай ссылку. Домен в списке фишинга · '+d.Matched;return}
+ if(d.Matched){out.className='wpHot';out.textContent='Закрой страницу и не подписывай запросы. Домен в списке фишинга · '+d.Matched+'. Если уже выдал разрешения, проверь их в кошельке с доверенного устройства.';return}
  const issues=[]
  if(u.username||u.password)issues.push('скрытый адрес после @')
  if(host.includes('xn--'))issues.push('международное имя, проверь похожие символы')
@@ -200,7 +220,7 @@ window.PulseShield=(()=>{
  function show(visible){
  root.hidden=!visible
  if(!visible)clearReview()
- if(visible){enter(root);refresh()}else clearTimeout(scanTimer)
+ if(visible){enter(root);refresh('sync')}else clearTimeout(scanTimer)
  }
  function motion(still){document.documentElement.classList.toggle('pgStill',still)}
  function start(request,windows){
@@ -217,6 +237,7 @@ window.PulseShield=(()=>{
  else $('guard').prepend(root)
  $('wpOS').textContent=win?'Windows · контроль смены владельца буфера без чтения текста, сверка кода кошельков, AMSI и интеграция с Defender. Состояние и пропуски показаны ниже.':'macOS и Linux · контроль изменений кода Chromium. Проверки ClamAV требуют установленного движка и баз. Наличие датчика простоя зависит от системы.'
  for(const b of root.querySelectorAll('[data-w]'))b.onclick=()=>select(b.getAttribute('aria-expanded')==='true'?'':b.dataset.w)
+ solutions=window.PulseBrowserPanel($,refresh)
  $('wpRun').onclick=()=>{$('wpRun').disabled=true;refresh(true)}
  $('wpTest').onclick=check
  $('wpTx').oninput=()=>{$('wpRisk').hidden=true}
@@ -226,7 +247,7 @@ window.PulseShield=(()=>{
  clearReview()
  const out=$('wpRisk')
  out.className=r.level===2?'wpHot':'wpWarn'
- out.textContent=[r.title,...r.lines].join('\n')
+ out.textContent=[r.title,...r.lines,'При сомнении отклони запрос. Если уже подписал, проверь выданные права и отзови ненужные с доверенного устройства.'].join('\n')
  out.hidden=false;enter(out)
  }
  $('wpURL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check()}}
@@ -257,8 +278,23 @@ window.PulseShield=(()=>{
 
  }
 
- document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden&&!root.hidden)refresh()})
+ let settled
+ const sync=()=>{
+ clearTimeout(settled)
+ if(document.hidden||root.hidden)return
+ refresh('sync')
+ // Chromium can save the new extension state after focus has returned.
+ settled=setTimeout(()=>{if(!document.hidden&&!root.hidden)refresh('sync')},5500)
+ }
+ window.addEventListener('focus',sync)
+ document.addEventListener('visibilitychange',()=>{awake();sync()})
  awake();show(!win)
  }
- return {start,show,motion,enter}
+ function resolve(){
+ select('report')
+ root.scrollIntoView({block:'start'})
+ $('wpSolutions').focus({preventScroll:true})
+ refresh('sync')
+ }
+ return {start,show,motion,enter,resolve}
 })()

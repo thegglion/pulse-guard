@@ -31,17 +31,17 @@ function defenseHelp(){
 function defenseItem(id){
  const e=guardData?.Events?.find(e=>String(e.ID)===id)
  if(!e)return
- const advice=({
-  clip:'Сверьте весь адрес с независимым источником перед подтверждением перевода.',
-  wallet:'Проверьте версию и издателя через официальный сайт кошелька. При неожиданных изменениях отложите подписание операций.',
-  network:'Проверьте путь программы и её назначение. При использовании прокси виден процесс прокси.',
-  extension:'Проверьте разрешения в менеджере расширений браузера. Файлы могут остаться и у отключённого расширения.',
-  startup:'Проверьте запись в разделе «Автозагрузка приложений» Windows.',
-  av:'Откройте «Безопасность Windows» и проверьте состояние защиты.'
- })[e.Kind]||'Уточните, выполняла ли программа запланированную задачу. Одного события недостаточно для вывода о заражении.'
+ const advice=window.PulseAdvice(e.Kind,true)
+ const browser=['extension','wallet','clip','browser'].includes(e.Kind)
+ const av=['av','defender','restricted','content','script','browser','wallet','detection','signature'].includes(e.Kind)
+ const steps=(browser?btn('resolveBrowser','Решения для браузера','defense'):'')+
+  (av?btn('security','Открыть защиту Windows','defense'):'')+
+  (e.Kind==='startup'?btn('openStartup','Открыть автозагрузку'):'')+
+  (['return','launch','sustained','load','network','exit'].includes(e.Kind)?btn('resolveProcesses','Посмотреть процессы'):'')+
+  (e.Kind==='redirect'?btn('covInfo','Проверить покрытие'):'')
  modal(e.Title,`<p>${esc(new Date(e.At*1000).toLocaleString('ru-RU'))} · ${e.Away?'Во время простоя':'Вне простоя'}</p>
  <p>${esc(e.Detail)}</p>${e.PID?`<h3>${esc(e.Name||'Процесс')} · PID ${e.PID}</h3><p>Родительский PID ${e.Parent||'неизвестен'}</p>${e.Path?pathBlock(e.Path):'<p>Путь недоступен</p>'}`:e.Path?pathBlock(e.Path):''}
- ${e.Level?`<div class="guardAdvice">${esc(advice)}</div>`:''}`)
+ ${e.Level||steps||e.Kind==='gap'?`<h3>Что делать</h3><div class="guardAdvice">${esc(advice)}</div><div class="covActions">${steps}</div><p>Запись остаётся в истории. Отметка о прочтении не устраняет причину.</p>`:''}`)
 }
 function defenseView(){
  const d=guardData
@@ -68,7 +68,7 @@ function defenseView(){
  ${notices.map(x=>`<div class="guardAdvice">${esc(x)}</div>`).join('')}
  <section class="panel"><div class="head"><h2>История наблюдения</h2>${d.Unread&&all.length?btn('defenseAck','Все прочитаны','',all[0].ID):'<span class="small">В окне до 500 событий</span>'}</div>
  <div class="guardFilter">${tabs('mode',{all:'Все',warning:'Предупреждения',idle:'Простой',wallet:'Кошельки и браузер'},mode,'pills')}</div>
- ${events.length?events.map(e=>`<button class="guardRow level${e.Level}" data-act="defenseItem" data-value="${e.ID}"><time>${stamp(e.At,true)}</time><span class="guardMarker"></span><span><b>${esc(e.Title)}${e.Level&&e.ID>d.Read?' · новое':''}</b><small>${esc([e.Name,e.Detail].filter(Boolean).join(' · '))}</small></span>${icon('arrow')}</button>`).join(''):empty('Нет событий для этого фильтра')}
+ ${events.length?events.map(e=>`<button class="guardRow level${e.Level}" data-act="defenseItem" data-value="${e.ID}"><time>${stamp(e.At,true)}</time><span class="guardMarker"></span><span><b>${esc(e.Title)}${e.Level&&e.ID>d.Read?' · новое':''}${e.Level?' · Что делать':''}</b><small>${esc([e.Name,e.Detail].filter(Boolean).join(' · '))}</small></span>${icon('arrow')}</button>`).join(''):empty('Нет событий для этого фильтра')}
  </section></div>`
 }
 let cov=null,covSeq=0,covPrompt=false,covTable=null,covPageSeq=0
@@ -164,4 +164,3 @@ async function showCovPage(delta){
  const pager=`<div class="covActions">${covTable.Offset?btn('covPage','Назад','','-40'):''}<small>${p.Total?(covTable.Offset+1)+'–'+Math.min(p.Total,covTable.Offset+40)+' из '+num(p.Total):'Нет записей'}</small>${covTable.Offset+40<p.Total?btn('covPage','Дальше','','40'):''}</div>`
  el.innerHTML=pager+`<div class="covRows">${(p.Rows||[]).map(r=>`<article><b>${esc(r.Change||covNames[r.Kind])}</b><small>${esc(r.Detail)}</small>${pathBlock(r.Path)}${r.Target?`<small>Цель</small>${pathBlock(r.Target)}`:''}</article>`).join('')}</div>`
 }
-

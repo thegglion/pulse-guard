@@ -66,7 +66,7 @@ body.mini section{border:0;background:none;padding:0}
 <p id="avStatus"></p>
 <div class="edit"><select id="avTarget" aria-label="Область ClamAV"></select><button class="key" id="av">Проверить ClamAV</button><button id="stopAV">Прервать</button></div>
 <details><summary>Что проверяется</summary><p>Guard сопоставляет файлы автозапуска и расширения Chromium с предыдущим снимком. Появление записи или соединения требует проверки и само по себе не доказывает заражение. При доступном счётчике простоя отслеживает запуски и нагрузку после пяти минут без ввода. Проверка содержимого требует ClamAV и обновлённых баз. Файлы не удаляются. Автоматический режим включается в настройках.</p></details>
-<div class="edit"><h3>Журнал</h3><label><input id="away" type="checkbox"> В простое</label><label><input id="critical" type="checkbox"> С предупреждениями</label><input id="searchLog" type="text" placeholder="Событие, программа, PID" aria-label="Поиск по журналу"></div><div id="log" class="feed"></div>
+<div class="edit"><h3>Журнал</h3><label><input id="away" type="checkbox"> В простое</label><label><input id="critical" type="checkbox"> С предупреждениями</label><input id="searchLog" type="text" placeholder="Событие, программа, PID" aria-label="Поиск по журналу"></div><div id="eventPlan" style="overflow-wrap:anywhere" hidden></div><div id="log" class="feed"></div>
 </div>
 <div id="files" hidden><details id="explorer"><summary>Просмотр папки</summary><div class="edit"><button id="back">Назад</button><input id="lookup" type="text" aria-label="Поиск в папке" placeholder="Поиск по имени"><button id="find">Найти</button></div><p id="where"></p><div id="entries" class="feed"></div></details><div class="edit"><select id="mode" aria-label="Раздел анализа"><option value="Folders">Папки</option><option value="Large">Крупные файлы</option><option value="Recent">Недавние программы и скрипты</option><option value="Gaps">Пропуски</option></select><input id="filterFile" type="text" placeholder="Фильтр по пути" aria-label="Фильтр по пути"></div><div class="feed" id="fileList"></div></div>
 <div id="review" hidden><h3>Совпадения и кэш Python</h3><p>Для добавленных и обнаруженных проектов. Сравнение проверяет SHA-256 копий или заголовок кэша и исходный файл. Для переноса копии нужна метка «Временная». В Корзину можно переместить только проверенный объект внутри домашней папки.</p><div id="pairs" class="feed"></div></div>
@@ -171,6 +171,17 @@ async function start(){
  try{settings=await api('settings');applyStyle()}catch{}
  poll()
 }
+function explainEvent(e){
+ const box=$('eventPlan')
+ box.hidden=false
+ box.replaceChildren(node('h3','Что делать'),node('small',e.Text),node('p',window.PulseAdvice(e.Kind,false)))
+ const buttons=node('div')
+ buttons.className='edit'
+ if(['wallet','extension','clip','browser'].includes(e.Kind))buttons.append(btn('Решения для браузера',()=>PulseShield.resolve()))
+ buttons.append(btn('К проверке ClamAV',()=>$('avStatus').scrollIntoView({block:'center'})),btn('Закрыть',()=>{box.hidden=true}))
+ box.append(buttons)
+ box.scrollIntoView({block:'center'})
+}
 let tab='guard',dash,files,rpt,ready=false,serial=0
 const one=(id,text)=>$(id).textContent=text
 const btn=(text,action)=>{let b=node('button',text);b.onclick=action;return b}
@@ -226,7 +237,11 @@ function render(){
  $('av').disabled=!g.Engine||g.Running;$('stopAV').disabled=!g.Running
  const s=$('searchLog').value.toLowerCase()
  show('log',dash.Events.slice().reverse().filter(e=>(!$('away').checked||e.Away)&&(!$('critical').checked||e.Level)&&(e.Text+' '+e.Kind).toLowerCase().includes(s)).map(e=>{
- let b=line(e.Text,(e.Away?'Простой · ':'')+new Date(e.At*1000).toLocaleString());if(e.Level)b.classList.add(e.Level>1?'danger':'warning');return b
+ let b=line(e.Text,(e.Away?'Простой · ':'')+new Date(e.At*1000).toLocaleString());if(e.Level||e.Kind==='extension'||e.Kind==='av'){
+ if(e.Level)b.classList.add(e.Level>1?'danger':'warning')
+ b.append(btn('Что делать',()=>explainEvent(e)))
+ }
+ return b
  }))
  }
  if(tab==='labels')show('markList',dash.Labels.map(m=>line(m.Path+' · '+m.Reason,m.Source+' · '+m.Level,btn('Изменить',()=>fillMark(m.Path)),btn('Снять',()=>{if(confirm('Снять метку с '+m.Path+'?'))act('mark',{Mark:{Path:m.Path,Level:'remove'}})}))))

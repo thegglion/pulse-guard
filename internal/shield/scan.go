@@ -44,10 +44,15 @@ func signatures() (map[string]int, map[string]int) {
 }
 
 type Item struct {
+	State, Risk                                 string
 	Browser, Profile, Name, ID, Version, Reason string
 	Level                                       int
 }
 type Report struct {
+	Revision                                                       uint64
+	Connections                                                    []Connection
+	StatusGaps, Inactive                                           int
+	PackageProblem                                                 bool
 	PackageVerified                                                bool
 	Browsers                                                       []string
 	At                                                             int64
@@ -98,15 +103,19 @@ func classify(i *Item, m manifest, hash string) {
 	switch {
 	case hashes[hash] == 2:
 		i.Level = 2
+		i.Risk = "xpi"
 		i.Reason = "Хеш пакета совпал с образцом из отчёта Socket."
 	case known == 2:
 		i.Level = 2
+		i.Risk = "known"
 		i.Reason = "Идентификатор из расследования Socket. Проверь версию и отключи расширение до проверки."
 	case id == walletIDs["trustwallet"] && (m.Version == "2.68" || m.Version == "2.68.0"):
 		i.Level = 2
+		i.Risk = "trust"
 		i.Reason = "Trust Wallet 2.68. Разработчик подтвердил компрометацию этой версии."
 	case known == 1:
 		i.Level = 1
+		i.Risk = "related"
 		i.Reason = "Связано с кампанией поддельных расширений по данным Socket. Нужна проверка версии."
 	default:
 		if chromeID.MatchString(id) {
@@ -114,6 +123,7 @@ func classify(i *Item, m manifest, hash string) {
 			for brand, official := range walletIDs {
 				if id != official && (name == brand || strings.HasPrefix(name, brand+"wallet") || strings.HasPrefix(name, brand+"extension")) {
 					i.Level = 1
+					i.Risk = "copy"
 					i.Reason = "Название похоже на кошелёк, но ID отличается от известной версии для Chrome. Проверь издателя."
 					return
 				}
@@ -147,26 +157,37 @@ func classify(i *Item, m manifest, hash string) {
 		broad := p["<all_urls>"] || p["*://*/*"] || p["https://*/*"] || p["http://*/*"]
 		switch {
 		case targeted && (p["cookies"] || p["scripting"] || p["clipboardWrite"] || len(m.Scripts) > 0):
+			i.Risk = "finance"
 			i.Reason = "Явный доступ к криптосервисам вместе с возможностью работы со страницами, cookies или буфером."
 		case p["debugger"]:
+			i.Risk = "debugger"
 			i.Reason = "Доступ к отладчику вкладок."
 		case p["clipboardRead"] && p["clipboardWrite"]:
+			i.Risk = "clipboard"
 			i.Reason = "Чтение и запись буфера обмена. Проверь, нужна ли эта возможность."
 		case broad && p["cookies"]:
+			i.Risk = "cookies"
 			i.Reason = "Доступ к cookies и широкому кругу сайтов."
 		case broad && p["nativeMessaging"]:
+			i.Risk = "native"
 			i.Reason = "Доступ к сайтам и связь с локальными программами."
 		case broad && p["management"]:
+			i.Risk = "management"
 			i.Reason = "Широкий доступ к сайтам и управление другими расширениями. Проверь издателя и необходимость прав."
 		case p["proxy"] && (broad || p["webRequest"]):
+			i.Risk = "proxy"
 			i.Reason = "Управление прокси вместе с доступом к запросам или сайтам. Проверь, доверяешь ли ты этому сервису."
 		case broad && p["downloads.open"]:
+			i.Risk = "downloads"
 			i.Reason = "Доступ к сайтам и возможность открывать загруженные файлы."
 		case broad && p["clipboardWrite"]:
+			i.Risk = "write"
 			i.Reason = "Расширение может записывать в буфер обмена на разных сайтах. Перепроверяй адреса после вставки."
 		case broad && p["webRequestBlocking"]:
+			i.Risk = "network"
 			i.Reason = "Может менять сетевые запросы на разных сайтах. Проверь назначение расширения."
 		case broad && p["clipboardRead"]:
+			i.Risk = "read"
 			i.Reason = "Доступ к сайтам и чтение буфера обмена."
 		}
 		if i.Reason != "" {

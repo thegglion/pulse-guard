@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+//go:embed solutions.js
+var Solutions []byte
+
 //go:embed shield.js
 var Script []byte
 var App Service
@@ -58,9 +61,10 @@ func (s *Service) begin(full bool) {
 		}
 		r, next := scan(s.roots, cache)
 		checkPackage(s.dir, &r)
+		profileStatus(s.roots, s.dir, &r)
 		current := map[string]bool{}
 		for _, i := range r.Items {
-			if i.Level == 0 {
+			if i.Level == 0 || (i.Level == 1 && i.inactive()) {
 				continue
 			}
 			key := strings.Join([]string{i.ID, i.Version, i.Browser, i.Profile, i.Reason}, "\n")
@@ -70,6 +74,7 @@ func (s *Service) begin(full bool) {
 			current[key] = true
 		}
 		s.mu.Lock()
+		r.Revision = s.report.Revision + 1
 		s.report = r
 		s.cache = next
 		s.announced = current
@@ -105,6 +110,18 @@ func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch input.Action {
+	case "sync":
+		if v := s.View(); !v.Running && time.Now().Unix()-v.At >= 3 {
+			s.begin(false)
+		}
+		out.Encode(s.View())
+	case "repair":
+		if v := s.View(); !v.PackageProblem || v.Running || v.Paused || repairFolder(s.dir) != nil {
+			http.Error(w, "Восстановление недоступно. Запусти повторную проверку и проверь доступ к папке Pulse.", 400)
+			return
+		}
+		s.begin(true)
+		out.Encode(s.View())
 	case "scan":
 		s.begin(true)
 		out.Encode(s.View())

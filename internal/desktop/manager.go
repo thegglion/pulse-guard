@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-var Version = "1.6.1"
+var Version = "1.7.0"
 
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
@@ -31,6 +31,7 @@ func Script(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Write(script)
 	w.Write(shield.Risk)
+	w.Write(shield.Solutions)
 	w.Write(shield.Script)
 }
 

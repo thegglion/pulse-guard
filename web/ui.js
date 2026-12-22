@@ -613,6 +613,9 @@ async function act(button){
  try{
   switch(a){
    case 'security':await api('security',{});break
+   case 'openStartup':await api('startupSettings',{});break
+   case 'resolveBrowser':$('#modal').close();PulseShield.resolve();break
+   case 'resolveProcesses':$('#modal').close();navigate('proc');break
    case 'covInfo':covInfo();break
    case 'covSetup':guardSetup(v==='disable');break
    case 'covChoice':button.disabled=true;try{await covChoice(v)}finally{button.disabled=false};break

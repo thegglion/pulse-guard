@@ -81,11 +81,19 @@ func files() map[string][]byte {
 	for _, h := range names {
 		filters.WriteString("||" + h + "^\n")
 	}
-	return map[string][]byte{
+	content := map[string][]byte{
 		"manifest.json": []byte(manifest), "rules.json": raw, "domains.txt": []byte(filters.String()), "NOTICE.txt": notice,
 		"popup.html": popupHTML, "popup.js": popup, "status.js": status,
 		"watch.js": []byte("(()=>{\n'use strict'\n" + string(Risk) + "\n" + watch + "\n})()"),
 	}
+	// Keep the installed bytes identical across Git checkouts on different OSes.
+	// Only canonicalize the embedded inputs, never accept changed files on disk.
+	for name, data := range content {
+		if bytes.Contains(data, []byte("\r\n")) {
+			content[name] = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+		}
+	}
+	return content
 }
 
 var exportLock sync.Mutex
@@ -110,6 +118,9 @@ var packaged = sync.OnceValue(func() map[string]fileInfo {
 func Export(path string) (string, error) {
 	exportLock.Lock()
 	defer exportLock.Unlock()
+	return exportLocked(path)
+}
+func exportLocked(path string) (string, error) {
 	if _, e := os.Lstat(path); os.IsNotExist(e) {
 		tmp, err := os.MkdirTemp(filepath.Dir(path), ".web-")
 		if err != nil {
@@ -183,9 +194,49 @@ func checkPackage(dir string, r *Report) {
 		r.PackageVerified = true
 		return
 	}
+	r.PackageProblem = true
 	r.High++
 	r.Checked++
-	issue := Item{Browser: "Pulse", Profile: "Папка расширения", ID: "Pulse Guard", Name: "Pulse Guard", Version: filterVersion, Level: 2,
+	issue := Item{Risk: "package", Browser: "Pulse", Profile: "Папка расширения", ID: "Pulse Guard", Name: "Pulse Guard", Version: filterVersion, Level: 2,
 		Reason: "Целостность расширения не подтверждена. Проверь доступ к папке и отключи эту копию в браузере до проверки."}
 	r.Items = append([]Item{issue}, r.Items...)
+}
+
+// Only restore our own fixed export. Leave all browser settings and old files
+// untouched, and move the original folder back on an incomplete installation.
+func repairFolder(dir string) error {
+	exportLock.Lock()
+	defer exportLock.Unlock()
+	path := filepath.Join(dir, extensionFolder)
+	if !filepath.IsAbs(dir) {
+		return errors.New("profile path")
+	}
+	st, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		_, err = exportLocked(path)
+		return err
+	}
+	if err != nil || !st.IsDir() {
+		return errors.New("unsafe folder")
+	}
+	if verifyFolder(path) == nil {
+		return nil
+	}
+	backup, err := os.MkdirTemp(dir, "Pulse Browser Backup-")
+	if err != nil {
+		return err
+	}
+	original := filepath.Join(backup, "original")
+	if err = os.Rename(path, original); err != nil {
+		return err
+	}
+	if _, err = exportLocked(path); err != nil {
+		if _, check := os.Lstat(path); os.IsNotExist(check) {
+			if rollback := os.Rename(original, path); rollback != nil {
+				return errors.Join(err, rollback)
+			}
+		}
+		return err
+	}
+	return nil
 }

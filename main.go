@@ -133,6 +133,12 @@ func (ep endpoint) handler(m *Monitor) http.Handler {
 			s.Defense = m.defense.summary()
 			s.Monitoring = m.monitoring()
 			data = s
+		case "POST /api/startupSettings":
+			if err := windows.ShellExecute(0, nil, windows.StringToUTF16Ptr("ms-settings:startupapps"), nil, nil, windows.SW_SHOWNORMAL); err != nil {
+				http.Error(w, "Открой автозагрузку приложений в параметрах Windows.", 400)
+				return
+			}
+			data = true
 		case "POST /api/security":
 			// The destination is fixed. Scan type and consent remain in Windows Security.
 			if err := windows.ShellExecute(0, nil, windows.StringToUTF16Ptr("windowsdefender://threat/"), nil, nil, windows.SW_SHOWNORMAL); err != nil {

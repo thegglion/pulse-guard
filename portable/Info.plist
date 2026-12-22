@@ -5,8 +5,8 @@
 <key>CFBundleExecutable</key><string>Pulse</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIdentifier</key><string>com.github.thegglion.pulse-guard</string>
-<key>CFBundleVersion</key><string>161</string>
-<key>CFBundleShortVersionString</key><string>1.6.1</string>
+<key>CFBundleVersion</key><string>170</string>
+<key>CFBundleShortVersionString</key><string>1.7.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
