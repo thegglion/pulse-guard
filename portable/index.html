@@ -1,0 +1,104 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse · Монитор</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4f6ff;background:#111429;font:14px/1.5 system-ui,sans-serif;color-scheme:dark}main{max-width:980px;margin:auto;padding:24px}header,.row,.edit{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2{margin:0;font-size:19px;letter-spacing:-.03em}h1{font-size:26px}h1:before{content:"";display:inline-block;width:10px;height:10px;background:#64ecd6;border-radius:100%;margin-right:9px}h2{margin-bottom:12px}button{background:#292f4e;border:1px solid #44496a;border-radius:9px;font:inherit;color:inherit;padding:6px 12px;cursor:pointer}button:hover{border-color:#6bf7d1}#pop{background:#75eddc;color:#122634;font-weight:650}#time{margin-right:auto}section{border:1px solid #333958;border-radius:16px;background:#1a1f39;padding:18px;min-width:0}small,p,summary,#time{color:#b4bfdd}summary{cursor:pointer;margin-top:12px}#layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;margin-top:14px;align-items:start}.row{padding:7px 0;border-top:1px solid #2c3150;overflow-wrap:anywhere;justify-content:space-between;font-variant-numeric:tabular-nums}.row span{flex:1;min-width:0}.edit button{padding:2px 8px}label, input{cursor:pointer;accent-color:#69ead3}#order{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}#order div{display:flex;gap:5px;align-items:center}#order label{overflow-wrap:anywhere}#notice{color:#ffc884}
+.meters{display:grid;gap:.32em;font-size:14px;font-variant-numeric:tabular-nums}.meter{display:flex;gap:.6em;align-items:center;line-height:1.55}.meter b{width:3.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}.meter strong{width:3em;text-align:right}.meter i{height:.27em;flex:1;background:#ffffff1a;border-radius:9px;overflow:hidden}.meter em{height:100%;display:block;background:currentColor;border-radius:inherit}.wide{display:flex;flex-wrap:wrap;column-gap:1.2em}.wide .meter{min-width:8em;flex:1}.plain .meter i{visibility:hidden}.mini{padding:9px;background:#171c32}.mini .meter{line-height:1.35}
+</style>
+<main><header><h1>Pulse</h1><span id="time">Подключение…</span><button id="pop">Виджет ↗</button><button id="stop">Завершить Pulse</button></header>
+<section><div id="meters" class="meters"></div>
+<details><summary>Настроить виджет</summary><div id="order" class="edit"></div><div class="edit">
+<label>Размер <input id="scale" type="range" min="75" max="175" step="5" value="100"></label>
+<label><input id="mint" type="checkbox"> Мята</label><label><input id="wide" type="checkbox"> В строку</label>
+<label><input id="plain" type="checkbox"> Без полос</label><button id="save">Сохранить</button></div></details><div role="status" id="notice"></div></section>
+<div id="layout"><section><h2>Pulse Guard</h2><div id="idle"></div><p>Изменения автозапуска и новые процессы после 5 минут простоя за текущий сеанс. Событие само по себе не означает угрозу. Антивирусной проверки нет.</p><div id="log"></div></section>
+<section><h2>Codex</h2><div id="codex"></div><details><summary>Рабочие папки</summary><div id="projects"></div></details></section>
+<section><h2>Процессы · RAM</h2><div id="top"></div></section><section><h2>Занято на дисках</h2><div id="disks"></div><p>Прочерк означает, что показатель недоступен. Закрытие вкладки оставляет монитор в фоне. Для выхода нажмите «Завершить Pulse».</p></section></div></main>
+<script>
+const $=id=>document.getElementById(id)
+const key=location.hash.slice(1)||sessionStorage.pulse
+history.replaceState(null,'','/')
+if(key)sessionStorage.pulse=key
+async function api(path,body){
+ const res=await fetch('/'+path,{method:body?'POST':'GET',headers:{'X-Pulse':key},body:body&&JSON.stringify(body)})
+ if(!res.ok)throw Error('Pulse')
+ return path==='stop'?null:res.json()
+}
+const node=(tag,text='')=>{let el=document.createElement(tag);el.textContent=text;return el}
+const size=n=>(n<1073741824?(n/1048576).toFixed(1)+' МиБ':(n/1073741824).toFixed(1)+' ГиБ')
+function rows(id,list,empty='Нет данных'){
+ $(id).replaceChildren(...list.map(([name,value])=>{let r=node('div');r.className='row';r.append(node('span',name),node('small',value));return r}))
+ if(!list.length)$(id).textContent=empty
+}
+let meters=[],popup,settings={},ids='',timer,done=false
+function preferences(){
+ let list=[...$('order').querySelectorAll('input')]
+ return {Scale:+$('scale').value,Mint:$('mint').checked,Wide:$('wide').checked,Plain:$('plain').checked,Order:list.map(i=>i.value),Hidden:list.filter(i=>!i.checked).map(i=>i.value)}
+}
+function draw(){
+ const cfg=preferences()
+ const shown=cfg.Order.map(id=>meters.find(m=>m[0]===id)).filter(m=>m&&!cfg.Hidden.includes(m[0]))
+ for(const box of [$('meters'),popup&&!popup.closed&&popup.document.getElementById('mini')].filter(Boolean)){
+ box.className='meters'+(cfg.Wide?' wide':'')+(cfg.Plain?' plain':'')
+ box.style.fontSize=(box.id==='mini'?13:16)*cfg.Scale/100+'px'
+ box.replaceChildren(...shown.map(([id,label,value,color])=>{
+ const row=node('div'),line=node('i'),bar=node('em')
+ row.title=id;row.className='meter';bar.style.width=Math.max(0,value)+'%';line.append(bar)
+ const num=node('strong',value<0?'—':Math.round(value)+'%')
+ line.style.color=num.style.color=cfg.Mint?'#70f6d5':color
+ row.append(node('b',label),line,num);return row
+ }))
+ if(!shown.length)box.textContent='Выбери показатели'
+ }
+}
+function order(){
+ const next=JSON.stringify(meters.map(m=>m[0]))
+ if(next===ids)return
+ if(ids)settings=preferences()
+ ids=next
+ const rank=id=>{let index=(settings.Order||[]).indexOf(id);return index<0?999:index}
+ $('order').replaceChildren(...meters.slice().sort((a,b)=>rank(a[0])-rank(b[0])).map(([id,name])=>{
+ const div=node('div'),label=node('label'),i=node('input'),up=node('button','←'),down=node('button','→')
+ i.type='checkbox';i.value=id;i.checked=!(settings.Hidden||[]).includes(id);label.append(i,name);label.title=id
+ up.title='Переместить выше';down.title='Переместить ниже'
+ up.onclick=()=>{div.previousElementSibling?.before(div);draw()}
+ down.onclick=()=>{div.nextElementSibling?.after(div);draw()}
+ div.append(label,up,down);return div
+ }))
+}
+$('order').parentElement.oninput=draw
+$('save').onclick=async()=>{try{let cfg=preferences();if(cfg.Order.length===cfg.Hidden.length){$('notice').textContent='Оставь хотя бы один показатель';return}settings=await api('settings',cfg);$('notice').textContent='Сохранено'}catch{$('notice').textContent='Не удалось записать настройки'}}
+$('pop').onclick=async()=>{
+ if(popup&&!popup.closed){popup.focus();return}
+ let width=$('wide').checked?Math.min(900,meters.length*145):178,height=$('wide').checked?80:Math.round(22*meters.length*$('scale').value/100+20)
+ try{if(window.documentPictureInPicture)popup=await window.documentPictureInPicture.requestWindow({width,height})}catch{}
+ if(!popup||popup.closed)popup=window.open('','','popup,width='+width+',height='+height)
+ if(!popup){$('notice').textContent='Разреши всплывающее окно для виджета';return}
+ const d=popup.document;d.title='Pulse';d.head.append(document.querySelector('style').cloneNode(true))
+ d.body.className='mini';d.body.replaceChildren(node('div'));d.body.firstChild.id='mini';draw()
+}
+const clock=t=>new Date(t*1000).toLocaleTimeString()
+async function poll(){
+ try{
+ const r=await api('status')
+ if(done)return
+ if(!r.At){timer=setTimeout(poll,900);return}
+ $('time').textContent=r.Platform+' · '+clock(r.At)
+ meters=(r.Disks||[]).map(d=>[d.Path,d.Name,100*d.Used/d.Total,'#b8afff'])
+ meters.push(['RAM','RAM',r.Total?100*r.RAM/r.Total:-1,'#72f1d2'],['CPU','CPU',r.CPU,'#87d8ff'],['GPU','GPU',r.GPU,'#ffb688'])
+ order();draw()
+ rows('disks',(r.Disks||[]).map(d=>[d.Path,size(d.Used)+' из '+size(d.Total)]))
+ rows('top',(r.Top||[]).map(p=>[p.Name+' · '+p.PID,size(p.RAM)]))
+ rows('codex',[['Процессы',r.Codex+' из '+r.Count],['Сеансы',r.Sessions],['Файлы истории',r.Files+' · '+size(r.Size)],['Пропуски при чтении',r.Skipped]])
+ rows('projects',(r.Projects||[]).map(p=>[p,'']),'Нет доступных рабочих папок')
+ $('idle').textContent=r.Idle<0?'Время простоя недоступно':'Без ввода · '+Math.floor(r.Idle/60)+' мин'
+ rows('log',(r.Events||[]).slice(-30).reverse().map(e=>[e.Text,clock(e.At)]),'Событий пока нет')
+ }catch{$('time').textContent='Нет связи с Pulse';if(popup&&!popup.closed)popup.close()}
+ if(!done)timer=setTimeout(poll,5000)
+}
+$('stop').onclick=async()=>{try{await api('stop',{});done=true;clearTimeout(timer);if(popup&&!popup.closed)popup.close();sessionStorage.removeItem('pulse');document.querySelector('main').textContent='Pulse остановлен'}catch{$('notice').textContent='Не удалось подтвердить остановку'}}
+async function start(){
+ try{settings=await api('settings');$('scale').value=settings.Scale||100;for(let id of ['mint','wide','plain'])$(id).checked=settings[id[0].toUpperCase()+id.slice(1)]}catch{}
+ poll()
+}
+start()
+</script></html>

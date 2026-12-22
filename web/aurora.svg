@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1180" viewBox="0 0 1800 1180" preserveAspectRatio="xMidYMin slice">
+<defs>
+ <radialGradient id="sky" cx="73%" cy="3%" r="80%"><stop stop-color="#303485"/><stop offset=".63" stop-color="#15132e"/><stop offset="1" stop-color="#0d0e20"/></radialGradient>
+ <linearGradient id="r" x1="0%" y1="88%" x2="95%" y2="10%"><stop stop-color="#6914af"/><stop offset=".22" stop-color="#ff4698"/><stop offset=".43" stop-color="#c346ff"/><stop offset=".6" stop-color="#520bff"/><stop offset=".85" stop-color="#3aa1ff"/><stop offset="1" stop-color="#15e0fb"/></linearGradient>
+ <linearGradient id="a" x1="4%" y1="90%" x2="89%" y2="20%"><stop stop-color="#3386ff"/><stop offset=".3" stop-color="#6336ff"/><stop offset=".56" stop-color="#d147fb"/><stop offset=".78" stop-color="#ff5c91"/><stop offset="1" stop-color="#ffbb65"/></linearGradient>
+ <linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#725aff"/><stop offset=".66" stop-color="#26c8fd"/><stop offset="1" stop-color="#27edb7"/></linearGradient>
+ <filter id="blur" x="-60%" width="220%" y="-70%" height="240%"><feGaussianBlur stdDeviation="76"/></filter>
+ <filter id="edge" x="-60%" width="220%" y="-70%" height="240%"><feGaussianBlur stdDeviation="12"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0H1800V1180H0z"/>
+<g filter="url(#blur)" opacity=".86">
+ <path fill="url(#r)" d="M-200 520C260 380 95 -50 782 5Q1270 66 1370 -200H750Q0 -127 -200 150Z"/>
+ <path fill="url(#o)" d="M920 -200C1840 620 1380 -120 2010 540L1860 32Z"/>
+ <path fill="url(#a)" d="M1630 1150Q1940 489 1250 360Q1570 420 1870 658L1980 1100Z"/>
+ <ellipse cx="176" cy="945" rx="260" ry="130" fill="#4244df" opacity=".8"/>
+ <ellipse cx="860" cy="1250" rx="300" ry="160" fill="#d5359d" opacity=".39"/>
+</g>
+<g fill="none">
+ <path d="M-90 471C325 391 164 -126 733 30S1454 -37 1520 -60" stroke="url(#r)" opacity=".58" stroke-width="70" filter="url(#edge)"/>
+ <path d="M-140 476C325 393 161 -130 723 28S1454 -37 1520 -60" stroke="url(#a)" opacity=".53" stroke-width="3"/>
+ <path d="M1036 -130C1420 327 1784 50 2020 493" stroke="url(#o)" stroke-width="52" filter="url(#edge)" opacity=".64"/>
+ <path d="M1010 -151C1400 290 1784 30 2020 480" stroke="#92fffa" stroke-width="2" opacity=".35"/>
+ <path d="M1170 350C1620 343 1891 535 1692 891S1810 1220 1910 1230" stroke="url(#a)" opacity=".62" stroke-width="43" filter="url(#edge)"/>
+ <path d="M1250 350C1620 343 1881 540 1680 896S1810 1220 1910 1230" stroke="url(#a)" opacity=".52" stroke-width="2"/>
+</g>
+</svg>

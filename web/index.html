@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse · Компьютер и Codex</title>
+<link rel="icon" href="/pulse.ico"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css">
+<link rel="stylesheet" href="/review.css"><link rel="stylesheet" href="/monitoring.css">
+<link rel="stylesheet" href="/defense.css">
+<script defer src="/storage.js"></script><script defer src="/review.js"></script><script defer src="/monitoring.js"></script><script defer src="/defense.js"></script><script defer src="/ui.js"></script>
+</head>
+<body>
+<aside>
+ <div class="brand"><img width="42" height="42" src="/pulse.ico" alt=""><b>Pulse</b></div>
+ <div class="caption">Мониторинг</div>
+ <nav id="nav" aria-label="Разделы"></nav>
+ <div class="sidefoot">
+  <button id="bin" data-act="bin" title="Открыть корзину Windows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7"/></svg><span>Корзина</span></button><button data-act="about" id="info"></button>
+  <div class="local"><i class="led"></i><div><b>Этот компьютер</b><small id="foot">Подключение…</small></div></div>
+ </div>
+</aside>
+<main>
+ <header>
+  <h1 id="title">Обзор</h1>
+  <div class="tools">
+   <div id="status" role="status">Подключение…</div>
+   <button id="widget" class="btn" data-act="monitoring" aria-haspopup="dialog" aria-label="Виджет" title="Виджет и оповещения" disabled>Виджет</button>
+   <button id="refresh" data-act="scan" title="Пересчитать размер файлов и обновить каталог"></button>
+  </div>
+ </header>
+ <div id="headroomAlert" hidden>
+  <span role="alert"></span>
+  <button class="link" data-act="monitoring" aria-haspopup="dialog">Настроить</button>
+ </div>
+ <div id="alert" role="status" hidden></div>
+ <button hidden id="guardBanner" data-act="page" data-value="defense"></button>
+ <div id="bar"></div>
+ <div id="body"><div class="blank">Собираем первый снимок…</div></div>
+</main>
+<dialog id="modal" aria-labelledby="modalHeading"><div id="inside"></div></dialog><div id="toast" role="status" hidden></div>
+</body></html>
