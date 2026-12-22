@@ -84,11 +84,13 @@ func files() map[string][]byte {
 var exportLock sync.Mutex
 
 // Never load an existing folder as trusted extension code. Accept only the
-// exact static content and Chrome's generated metadata. No javascript.
+// exact packaged content and Chrome's generated metadata.
 func Export(path string) (string, error) {
+	return exportFiles(path, files())
+}
+func exportFiles(path string, content map[string][]byte) (string, error) {
 	exportLock.Lock()
 	defer exportLock.Unlock()
-	content := files()
 	if _, e := os.Lstat(path); os.IsNotExist(e) {
 		tmp, err := os.MkdirTemp(filepath.Dir(path), ".web-")
 		if err != nil {

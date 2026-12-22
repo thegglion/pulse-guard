@@ -30,6 +30,7 @@ var script []byte
 func Script(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Write(script)
+	w.Write(shield.Risk)
 	w.Write(shield.Script)
 }
 

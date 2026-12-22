@@ -36,6 +36,8 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          node tests/wallet.cjs
+          if ($LASTEXITCODE) { exit 1 }
           go mod verify
           if ($LASTEXITCODE) { exit 1 }
           go test -count=1 ./...
@@ -66,9 +68,14 @@ jobs:
             mkdir -p Pulse.app/Contents/MacOS Pulse.app/Contents/Resources
             cp portable/Info.plist Pulse.app/Contents/
             cp licenses/go.txt licenses/go-toml.txt licenses/sys.txt Pulse.app/Contents/Resources/
-            mv Pulse Pulse.app/Contents/MacOS/
+            other=arm64
+            if [ "$(go env GOARCH)" = arm64 ]; then other=amd64; fi
+            GOARCH=$other CC=clang go build -trimpath -buildvcs=false -ldflags "-s -w" -o Pulse-other ./portable
+            lipo -create Pulse Pulse-other -output Pulse.app/Contents/MacOS/Pulse
+            lipo -verify_arch arm64 x86_64 Pulse.app/Contents/MacOS/Pulse
+            otool -arch arm64 -L Pulse.app/Contents/MacOS/Pulse | grep WebKit.framework
             codesign --force --sign - Pulse.app
-            codesign --verify --strict Pulse.app
+            codesign --verify --all-architectures --strict Pulse.app
             Pulse.app/Contents/MacOS/Pulse --check
             PULSE_BINARY="$PWD/Pulse.app/Contents/MacOS/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
             python3 tests/window.py Pulse.app/Contents/MacOS/Pulse

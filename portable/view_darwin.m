@@ -54,9 +54,15 @@ extern int pulseCommand(void);
 - (BOOL)windowShouldClose:(NSWindow *)window {
     [window orderOut:nil];return NO;
 }
+- (void)stopLoop {
+    // stop: does not wake nextEventMatchingMask when called from a timer.
+    [NSApp stop:nil];
+    NSEvent *event=[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0];
+    [NSApp postEvent:event atStart:YES];
+}
 - (void)tick:(NSTimer *)timer {
     switch(pulseCommand()){
-        case -1:[NSApp stop:nil];break;
+        case -1:[self stopLoop];break;
         case 1:[self show:self.panel];break;
         case 2:
             if(!self.widget) self.widget=[self window:self.miniURL mini:YES];
@@ -64,7 +70,7 @@ extern int pulseCommand(void);
     }
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
-    [sender stop:nil];return NSTerminateCancel;
+    [self stopLoop];return NSTerminateCancel;
 }
 @end
 

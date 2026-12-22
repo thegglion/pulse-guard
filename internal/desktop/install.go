@@ -215,9 +215,11 @@ func (m *Manager) beginInstall(auto bool) error {
 		m.cancel = nil
 		if e != nil {
 			m.update.Phase = ""
-			m.update.URL = ""
-			m.update.Latest = ""
-			m.update.Offered = false
+			if errors.Is(e, releaseChanged) {
+				m.update.URL = ""
+				m.update.Latest = ""
+				m.update.Offered = false
+			}
 			m.update.Problem = e.Error()
 			m.mu.Unlock()
 			return

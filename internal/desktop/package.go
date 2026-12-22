@@ -21,6 +21,7 @@ import (
 
 const maxPackage = 64 << 20
 
+var releaseChanged = errors.New("Выпуск изменился. Проверь обновления ещё раз.")
 var badPackage = errors.New("Не удалось проверить сборку. Установка отменена.")
 var noWrite = errors.New("Pulse не может заменить файл в этой папке. Проверь права на запись и свободное место.")
 var failedDownload = errors.New("Не удалось скачать обновление с GitHub. Проверь сеть и повтори попытку.")
@@ -61,7 +62,7 @@ func (m *Manager) download(ctx context.Context, dir, version string) (string, er
 	}
 	tag, u, e := selectRelease(r, runtime.GOOS, runtime.GOARCH)
 	if e != nil || tag != "v"+version {
-		return "", errors.New("Выпуск изменился. Проверь обновления ещё раз.")
+		return "", releaseChanged
 	}
 	for _, a := range r.Assets {
 		if a.URL != u || a.Size <= 0 || a.Size > maxPackage || !strings.HasPrefix(a.Digest, "sha256:") || len(a.Digest) != 71 {

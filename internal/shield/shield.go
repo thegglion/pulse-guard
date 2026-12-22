@@ -110,6 +110,13 @@ func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Encode(map[string]string{"Matched": match(input.Host)})
+	case "wallet":
+		path, e := exportFiles(filepath.Join(s.dir, "Pulse Sign "+walletVersion), walletFiles())
+		if e != nil {
+			http.Error(w, "Не удалось проверить папку расширения. Изменённые файлы оставлены без изменений.", 400)
+			return
+		}
+		out.Encode(map[string]string{"Path": path})
 	case "export":
 		path, e := Export(filepath.Join(s.dir, "Pulse Web "+filterVersion))
 		if e != nil {

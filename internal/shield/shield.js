@@ -57,7 +57,9 @@ window.PulseShield=(()=>{
  #webPulse summary{cursor:pointer;color:#afdefd}
  #webPulse ul,#webPulse ol{padding-left:20px;margin:10px 0;color:#d4def2;font-size:13px}
  #wpList{max-height:332px;overflow:auto;scrollbar-gutter:stable}
- #wpURLResult{overflow-wrap:anywhere}
+ #wpURLResult,#wpRisk{overflow-wrap:anywhere}
+ #wpTx{display:block;width:100%;margin:12px 0;padding:12px;border-radius:12px;background:#0d1426a8;color:#eef6ff;font:13px/1.5 monospace;border:1px solid #b0cdf23b;resize:vertical;min-height:74px;max-height:210px}
+ #wpRisk{white-space:pre-line;font:14px/1.6 system-ui;padding:13px;border-radius:12px;background:#12142d;border:1px solid #fff2;user-select:text;max-height:265px;overflow:auto}
  .pgPause #pgSky svg,.pgPause #pgSky:before,.pgPause #pgSky:after,.pgPause .led,.pgPause .wpGlyph:after{animation-play-state:paused}
  .pgStill #pgSky,.pgStill .wpGlyph:after{display:none}
  .pgStill *,.pgStill *:before,.pgStill *:after{animation:none!important;transition:none!important}
@@ -74,7 +76,7 @@ window.PulseShield=(()=>{
  <div><small>Опасные совпадения</small><b id="wpH">—</b></div>
  <div><small>Требуют проверки</small><b id="wpR">—</b></div>
  <div><small>Пропуски</small><b id="wpS">—</b></div></div>
- <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="block" aria-expanded="false">Фильтр сайтов</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
+ <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="sign" aria-expanded="false">Проверить подпись</button><button type="button" data-w="block" aria-expanded="false">Фильтр сайтов</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
  <small style="display:block;margin-top:10px">Блокировка сайтов работает только с фильтром в браузере.</small>
  <div id="wpProblem" role="alert" class="wpWarn"></div>
  <div class="wpBox" id="wp-report" hidden><p>Файлы могут остаться от прошлых версий и отключённых дополнений. Разрешения показывают возможности расширения. Сверь ID и издателя в браузере.</p>
@@ -83,6 +85,18 @@ window.PulseShield=(()=>{
  <div class="wpBox" id="wp-sites" hidden><b>Проверка без открытия сайта</b><p>Проверяется только домен. Путь и параметры не сохраняются. Не вставляй ключи и фразы восстановления.</p>
  <div class="wpSearch"><input id="wpURL" placeholder="Например, https://example.org" autocomplete="off" spellcheck="false" maxlength="4096" aria-label="Ссылка на сайт"><button type="button" id="wpTest" class="primary">Проверить</button></div>
  <p id="wpURLResult" role="status"></p></div>
+ <div class="wpBox" id="wp-sign" hidden>
+ <b>Проверка перед подписью · EVM</b>
+ <p>Вставь JSON запроса, данные EIP-712 или поле data (0x…). Проверка проходит только в этом окне. Не вставляй ключи, seed-фразу или готовую подпись.</p>
+ <textarea rows="3" maxlength="65536" id="wpTx" aria-label="Данные запроса кошелька" spellcheck="false" autocomplete="off" placeholder="JSON запроса или 0x…"></textarea>
+ <div class="wpActions"><button type="button" class="primary" id="wpReview">Разобрать запрос</button><button type="button" id="wpReset">Очистить</button></div>
+ <div id="wpRisk" role="status" hidden></div>
+ <p>Название метода не подтверждает поведение контракта. Pulse не симулирует транзакции. Всегда сверяй сеть, адреса и сумму в самом кошельке.</p>
+ <details><summary>Предупреждения в Chrome и Edge · по клику на вкладке</summary>
+ <p>Это отдельное расширение. Загрузи подготовленную папку как распакованное расширение в менеджере браузера, если локальная установка разрешена. Открой сайт по HTTPS и нажми «Pulse Guard · Подписи» → «Включить на этой вкладке».</p>
+ <p>До перезагрузки вкладки проверяются прямые запросы через window.ethereum.request. Отмена останавливает такой запрос. Сайт может обойти или имитировать предупреждение. Другие провайдеры, iframe, WalletConnect и ранее сохранённые методы могут оставаться вне проверки.</p>
+ <div class="wpSearch"><button id="wpWallet" type="button">Подготовить расширение</button><button type="button" id="wpWalletCopy" hidden>Скопировать путь</button></div>
+ <code id="wpWalletPath"></code></details></div>
  <div class="wpBox" id="wp-block" hidden><b>Блокировка фишинга Web3</b><p id="wpCount"></p>
  <p>Для блокировки нужно подключить фильтр в каждом браузере. Pulse не видит, включён ли он. Фильтр работает без чтения страниц, кошелька и истории.</p>
  <div class="wpSearch"><button class="primary" type="button" id="wpExport">Подготовить фильтр</button><button type="button" id="wpCopy" hidden>Скопировать путь</button></div>
@@ -95,8 +109,11 @@ window.PulseShield=(()=>{
  <div><b class="wpCool">Наблюдение в Pulse</b><p id="wpRules"></p><p>Guard замечает прямой запуск командных процессов браузером, изменения автозапуска, сетевую активность и нагрузку в простое. Короткие запуски между замерами могут быть пропущены.</p></div>
  <div><b class="wpCool">Системная защита</b><p id="wpOS"></p></div>
  <div><b class="wpWarn">Требует подключения</b><p>Браузерный фильтр блокирует запросы к доменам из снимка MetaMask. Новый фишинг или вредоносный код на другом сайте может пройти.</p></div>
- <div><b class="wpWarn">Вне контроля Pulse</b><p>Guard не проверяет подписи, Permit / Permit2, approve и права NFT внутри кошелька, не отменяет переводы и не гарантирует защиту от уязвимостей браузера. Обновляй браузер, сверяй сеть, адрес получателя, лимит и получателя разрешения. Никогда не вводи фразу восстановления на сайте.</p></div>
+ <div><b class="wpWarn">Вне контроля Pulse</b><p>Раздел «Проверить подпись» разбирает запросы approve, Permit, Permit2 и права NFT. Guard не видит экран кошелька, не отзывает права и не отменяет переводы. Обновляй браузер, сверяй сеть, адрес получателя, лимит и получателя разрешения. Никогда не вводи фразу восстановления на сайте.</p></div>
  </div>`
+ function clearReview(){
+ $('wpTx').value='';$('wpRisk').textContent='';$('wpRisk').hidden=true
+ }
  function enter(el){
  if(!el)return
  el.classList.remove('pgEnter')
@@ -111,6 +128,7 @@ window.PulseShield=(()=>{
  if(open)enter(box)
  }
  if(id==='sites')$('wpURL').focus()
+ if(id!=='sign')clearReview()
  }
  function paint(r){
  root.classList.toggle('wpBusy',r.Running)
@@ -170,6 +188,7 @@ window.PulseShield=(()=>{
  }
  function show(visible){
  root.hidden=!visible
+ if(!visible)clearReview()
  if(visible){enter(root);refresh()}else clearTimeout(scanTimer)
  }
  function motion(still){document.documentElement.classList.toggle('pgStill',still)}
@@ -189,6 +208,23 @@ window.PulseShield=(()=>{
  for(const b of root.querySelectorAll('[data-w]'))b.onclick=()=>select(b.getAttribute('aria-expanded')==='true'?'':b.dataset.w)
  $('wpRun').onclick=()=>{$('wpRun').disabled=true;refresh(true)}
  $('wpTest').onclick=check
+ $('wpTx').oninput=()=>{$('wpRisk').hidden=true}
+ $('wpReset').onclick=clearReview
+ $('wpReview').onclick=()=>{
+ const r=pulseReview($('wpTx').value)
+ clearReview()
+ const out=$('wpRisk')
+ out.className=r.level===2?'wpHot':'wpWarn'
+ out.textContent=[r.title,...r.lines].join('\n')
+ out.hidden=false;enter(out)
+ }
+ $('wpWallet').onclick=async()=>{
+ try{$('wpWalletPath').textContent=(await api('shield',{Action:'wallet'})).Path;$('wpWalletCopy').hidden=false}
+ catch(e){$('wpWalletPath').textContent=e.message;$('wpWalletCopy').hidden=true}
+ }
+ $('wpWalletCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('wpWalletPath').textContent);$('wpWalletCopy').textContent='Путь скопирован'}catch{$('wpWalletCopy').textContent='Выдели путь ниже'}
+ }
  $('wpURL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check()}}
  $('wpURL').oninput=()=>{$('wpURLResult').textContent=''}
  $('wpURL').addEventListener('paste',()=>{setTimeout(()=>{if($('wpURL').value.trim())check()},0)})
