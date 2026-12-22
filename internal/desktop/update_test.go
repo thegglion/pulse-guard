@@ -15,6 +15,13 @@ import (
 	"testing"
 )
 
+func TestChecksums(t *testing.T) {
+	hash := strings.Repeat("a", 64)
+	line := hash + "  Pulse.exe\n"
+	if checksum(line, "Pulse.exe") != hash || checksum(line+line, "Pulse.exe") != "" || checksum(line, "Pulse") != "" || checksum("invalid  Pulse.exe", "Pulse.exe") != "" {
+		t.Fatal("untrusted checksums")
+	}
+}
 func TestVerifiedPayload(t *testing.T) {
 	data := "pulse"
 	hash := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(data)))

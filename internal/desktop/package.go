@@ -85,6 +85,9 @@ func (m *Manager) download(ctx context.Context, dir, version string) (string, er
 		if e = receive(p, resp.Body, a.Size, a.Digest, m.progress); e != nil {
 			return "", e
 		}
+		if "sha256:"+digest(p) != a.Digest {
+			return "", badPackage
+		}
 		return p, nil
 	}
 	return "", badPackage

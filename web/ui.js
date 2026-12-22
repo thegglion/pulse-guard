@@ -68,7 +68,7 @@ const find=(...v)=>!filter||v.join(' ').toLowerCase().includes(filter)
 const key=location.hash.slice(1)||sessionStorage.getItem('pulse')
 if(key){sessionStorage.setItem('pulse',key);history.replaceState(null,'','/')}
 async function api(path,data){
- const options={headers:{'X-Pulse':key||''},signal:AbortSignal.timeout(path==='control'?20000:['preview','recycle','browse','compare'].includes(path)?185000:10000)}
+ const options={headers:{'X-Pulse':key||''},signal:AbortSignal.timeout(path==='control'?55000:['preview','recycle','browse','compare'].includes(path)?185000:10000)}
  if(data){options.method='POST';options.body=JSON.stringify(data)}
  const r=await fetch('/api/'+path,options)
  if(!r.ok)throw Error(r.status===401?'Снова откройте Pulse через значок в трее.':(await r.text()).slice(0,140))

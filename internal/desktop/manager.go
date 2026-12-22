@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-var Version = "1.3.0"
+var Version = "1.3.1"
 
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
@@ -197,12 +197,13 @@ func assetName(platform, arch string) string {
 type Release struct {
 	Tag               string `json:"tag_name"`
 	Draft, Prerelease bool
-	Assets            []struct {
-		Name   string
-		URL    string `json:"browser_download_url"`
-		Size   int64
-		Digest string
-	}
+	Assets            []releaseAsset
+}
+type releaseAsset struct {
+	Name   string
+	URL    string `json:"browser_download_url"`
+	Size   int64
+	Digest string
 }
 
 func selectRelease(r Release, platform, arch string) (string, string, error) {
@@ -231,7 +232,7 @@ func readRelease() (Release, error) {
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 403 || res.StatusCode == 429 {
-		return Release{}, errors.New("GitHub ограничил запросы. Повтори проверку позже.")
+		return publishedRelease()
 	}
 	if res.StatusCode != 200 {
 		return Release{}, fail
