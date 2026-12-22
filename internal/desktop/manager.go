@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-var Version = "1.4.1"
+var Version = "1.4.2"
 
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
