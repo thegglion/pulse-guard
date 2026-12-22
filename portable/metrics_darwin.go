@@ -74,7 +74,7 @@ func processes() []Process {
 	for _, line := range strings.Split(cmd("/bin/ps", "-axo", "pid=,rss=,comm="), "\n") {
 		a := strings.Fields(line)
 		if len(a) >= 3 {
-			out = append(out, Process{PID: int(number(a[0])), RAM: number(a[1]) * 1024, Name: filepath.Base(strings.Join(a[2:], " "))})
+			out = append(out, Process{PID: int(number(a[0])), RAM: number(a[1]) * 1024, exe: strings.Join(a[2:], " "), Name: filepath.Base(strings.Join(a[2:], " "))})
 		}
 	}
 	return out

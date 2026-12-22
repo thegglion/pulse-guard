@@ -42,6 +42,12 @@ jobs:
           go vet ./...
           if ($LASTEXITCODE) { exit 1 }
           go build -buildvcs=false -trimpath -ldflags "-s -w -H=windowsgui" -o dist/Pulse.exe .
+      - if: matrix.name == 'Linux-x64'
+        name: Test ClamAV with a harmless local signature
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clamav
+          PULSE_CI_AV=1 go test -count=1 -run '^TestRealAV$' -v ./portable
       - if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -58,8 +64,10 @@ jobs:
             codesign --force --sign - Pulse.app
             codesign --verify --strict Pulse.app
             Pulse.app/Contents/MacOS/Pulse --check
+            PULSE_BINARY="$PWD/Pulse.app/Contents/MacOS/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
             ditto -c -k --keepParent Pulse.app "dist/Pulse-$PLATFORM.zip"
           else
+            PULSE_BINARY="$PWD/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
             tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt
           fi
       - uses: actions/upload-artifact@v4

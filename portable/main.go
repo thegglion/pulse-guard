@@ -5,7 +5,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
@@ -14,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -36,14 +34,14 @@ type Disk struct {
 	Used, Total uint64
 }
 type Process struct {
-	PID  int
-	Name string
-	RAM  uint64
-	CPU  float64
-}
-type Event struct {
-	At   int64
-	Text string
+	PID               int
+	Name              string
+	exe               string
+	RAM               uint64
+	CPU               float64
+	Group             string
+	TCP               int
+	Peak, Write, Rate uint64
 }
 type Report struct {
 	Platform                 string
@@ -57,7 +55,7 @@ type Report struct {
 	Projects                 []string
 	Sessions, Files, Skipped int
 	Size                     int64
-	Events                   []Event
+	All                      []Process `json:"-"`
 }
 type Style struct {
 	Scale             int
@@ -71,20 +69,6 @@ var style struct {
 	data Style
 }
 
-func configure() {
-	dir, e := os.UserConfigDir()
-	if e != nil {
-		return
-	}
-	dir = filepath.Join(dir, "pulse-guard")
-	if os.MkdirAll(dir, 0700) != nil {
-		return
-	}
-	style.path = filepath.Join(dir, "widget.json")
-	if b, e := os.ReadFile(style.path); e == nil {
-		json.Unmarshal(b, &style.data)
-	}
-}
 func preferences(w http.ResponseWriter, r *http.Request) {
 	style.Lock()
 	defer style.Unlock()
@@ -219,7 +203,7 @@ func collectCodex(home string) {
 }
 func startup(home string) map[string]string {
 	files := map[string]string{}
-	paths := []string{filepath.Join(home, ".config/autostart"), filepath.Join(home, ".config/systemd/user"), "/etc/xdg/autostart"}
+	paths := []string{filepath.Join(home, ".config/autostart"), filepath.Join(home, ".config/systemd/user"), "/etc/xdg/autostart", "/etc/systemd/system", "/etc/cron.d", "/etc/profile.d", filepath.Join(home, ".config/systemd/user/default.target.wants")}
 	if runtime.GOOS == "darwin" {
 		paths = []string{filepath.Join(home, "Library/LaunchAgents"), "/Library/LaunchAgents", "/Library/LaunchDaemons"}
 	}
@@ -241,7 +225,7 @@ func startup(home string) map[string]string {
 			if !item.Type().IsRegular() {
 				continue
 			}
-			f, e := os.Open(p)
+			f, e := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 			if e != nil {
 				continue
 			}
@@ -251,6 +235,7 @@ func startup(home string) map[string]string {
 			files[p] = hex.EncodeToString(h.Sum(nil))
 		}
 	}
+	addProfiles(files, home)
 	return files
 }
 func delta(old, now map[string]string) []string {
@@ -266,70 +251,6 @@ func delta(old, now map[string]string) []string {
 		}
 	}
 	return changes
-}
-func sample(home string) {
-	last := map[int]Process{}
-	previous := startup(home)
-	wasAway := false
-	var r Report
-	r.GPU = -1
-	r.CPU = -1
-	r.Idle = -1
-	for step := 0; ; step++ {
-		metrics(&r, step)
-		procs := processes()
-		r.At = time.Now().Unix()
-		r.Count = len(procs)
-		r.Codex = 0
-		next := map[int]Process{}
-		away := r.Idle >= 300
-		var events []string
-		if away != wasAway {
-			if away {
-				events = append(events, "Начало простоя")
-			} else if r.Idle >= 0 {
-				events = append(events, "Возврат к компьютеру")
-			}
-		}
-		for _, p := range procs {
-			if strings.Contains(strings.ToLower(p.Name), "codex") {
-				r.Codex++
-			}
-			next[p.PID] = p
-			if prev, ok := last[p.PID]; away && step > 0 && (!ok || prev.Name != p.Name) && len(events) < 12 {
-				events = append(events, fmt.Sprintf("Запуск в простое · %s · PID %d", p.Name, p.PID))
-			}
-		}
-		if step%12 == 0 {
-			fresh := startup(home)
-			events = append(events, delta(previous, fresh)...)
-			previous = fresh
-		}
-		if step%360 == 0 {
-			go collectCodex(home)
-		}
-		wasAway = away
-		last = next
-		sort.Slice(procs, func(i, j int) bool { return procs[i].RAM > procs[j].RAM })
-		r.Top = procs[:min(len(procs), 20)]
-		state.Lock()
-		old := state.r
-		r.Platform = runtime.GOOS
-		r.Projects = old.Projects
-		r.Files = old.Files
-		r.Size = old.Size
-		r.Sessions = old.Sessions
-		r.Skipped = old.Skipped
-		for _, msg := range events {
-			r.Events = append(r.Events, Event{r.At, msg})
-		}
-		if len(r.Events) > 300 {
-			r.Events = append([]Event(nil), r.Events[len(r.Events)-300:]...)
-		}
-		state.r = r
-		state.Unlock()
-		time.Sleep(5 * time.Second)
-	}
 }
 func handler(host, key string, quit func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -347,6 +268,17 @@ func handler(host, key string, quit func()) http.Handler {
 		}
 		if subtle.ConstantTimeCompare([]byte(key), []byte(r.Header.Get("X-Pulse"))) != 1 {
 			http.Error(w, "Forbidden", 403)
+			return
+		}
+		if r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+host {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		if r.Method == "GET" && r.URL.Path == "/ping" {
+			io.WriteString(w, "pulse")
+			return
+		}
+		if extra(w, r) {
 			return
 		}
 		if r.URL.Path == "/settings" && (r.Method == "GET" || r.Method == "POST") {
@@ -384,31 +316,12 @@ func main() {
 		}
 		return
 	}
-	home, e := os.UserHomeDir()
-	if e != nil {
-		panic(e)
+	flag := ""
+	if len(os.Args) > 1 {
+		flag = os.Args[1]
 	}
-	ln, e := net.Listen("tcp4", "127.0.0.1:0")
-	if e != nil {
-		panic(e)
-	}
-	host := ln.Addr().String()
-	key := rand.Text()
-	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second}
-	srv.Handler = handler(host, key, func() { srv.Shutdown(context.Background()) })
-	configure()
-	go sample(home)
-	url := "http://" + host + "/#" + key
-	go func() {
-		path := "/usr/bin/xdg-open"
-		if runtime.GOOS == "darwin" {
-			path = "/usr/bin/open"
-		}
-		if len(os.Args) > 1 && os.Args[1] == "--headless" || exec.Command(path, url).Run() != nil {
-			fmt.Println(url)
-		}
-	}()
-	if e = srv.Serve(ln); e != nil && e != http.ErrServerClosed {
-		panic(e)
+	if e := run(flag); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
 	}
 }

@@ -10,9 +10,68 @@
 <label>Размер <input id="scale" type="range" min="75" max="175" step="5" value="100"></label>
 <label><input id="mint" type="checkbox"> Мята</label><label><input id="wide" type="checkbox"> В строку</label>
 <label><input id="plain" type="checkbox"> Без полос</label><button id="save">Сохранить</button></div></details><div role="status" id="notice"></div></section>
-<div id="layout"><section><h2>Pulse Guard</h2><div id="idle"></div><p>Изменения автозапуска и новые процессы после 5 минут простоя за текущий сеанс. Событие само по себе не означает угрозу. Антивирусной проверки нет.</p><div id="log"></div></section>
-<section><h2>Codex</h2><div id="codex"></div><details><summary>Рабочие папки</summary><div id="projects"></div></details></section>
-<section><h2>Процессы · RAM</h2><div id="top"></div></section><section><h2>Занято на дисках</h2><div id="disks"></div><p>Прочерк означает, что показатель недоступен. Закрытие вкладки оставляет монитор в фоне. Для выхода нажмите «Завершить Pulse».</p></section></div></main>
+<style>
+#suite{margin-top:16px}
+#suite nav{display:flex;gap:6px;overflow:auto;padding-bottom:10px}
+#suite nav button{white-space:nowrap;border:1px solid transparent;background:transparent;color:#b9c3e3}
+#suite nav [aria-selected=true]{background:#263453;color:#80efda;border-color:#457175}
+#suite input:not([type=checkbox]),#suite select{min-width:0;max-width:100%;padding:8px 10px;border-radius:8px;border:1px solid #455174;background:#11182f;font:inherit}
+#suite select,#suite input[type=text]{flex:1}
+#suite #actions{margin:12px 0}
+#suite h3{margin:16px 0 6px;font-size:15px}
+#suite button{font-size:13px}
+#suite .key{background:#75eddc;color:#122634;font-weight:650}
+#suite .row b{font-size:13px;font-weight:550;min-width:0;overflow-wrap:anywhere;flex:1}
+#suite .row small{overflow-wrap:anywhere;max-width:100%}
+#suite .warning{color:#ffcb86}
+#suite .danger{color:#ffa5a8}
+#suite .feed{max-height:430px;overflow:auto;scrollbar-color:#3a4869 transparent}
+#suite .cluster{display:flex;gap:24px;flex-wrap:wrap;margin:12px 0}
+#suite .cluster b{font-size:19px;color:#83ebdc}
+#suite pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;color:#a6f1e8;padding:14px;background:#11182f;border-radius:10px}
+#suite .muted{color:#aab8d5}
+#suite [role=status]{overflow-wrap:anywhere;padding:4px 0}
+#suite .edit{margin:10px 0}
+#suite label{display:flex;align-items:center;gap:6px}
+#suite p{overflow-wrap:anywhere}
+#suite .feed button{padding:4px 8px}
+#suite :focus-visible{outline:2px solid #80efda;outline-offset:2px}
+#suite details{margin-bottom:10px}
+@media(max-width:600px){main{padding:10px}section{padding:12px}#suite .row{gap:7px}#suite .row b{flex-basis:100%}#suite input[type=text]{flex-basis:100%}}
+</style>
+<div id="suite">
+<nav aria-label="Разделы"><button data-page="guard" aria-selected="true">Pulse Guard</button><button data-page="files">На диске</button><button data-page="review">Разбор данных</button><button data-page="labels">Метки</button><button data-page="codex">Codex и MCP</button><button data-page="prefs">Настройки</button></nav>
+<section>
+<div role="status" id="feedback" class="warning"></div>
+<div id="scope" hidden>
+<div class="edit"><select id="target" aria-label="Область проверки"></select><button id="analyze" class="key">Анализировать</button><button id="abort">Остановить</button></div>
+<div class="edit"><input type="text" id="path" placeholder="Абсолютный путь к папке проекта" aria-label="Папка проекта"><button id="addRoot">Добавить папку</button></div>
+<div id="running" class="muted"></div><div class="cluster" id="stats"></div></div>
+<div id="guard">
+<div class="row"><h2>Pulse Guard</h2><small id="idle"></small></div>
+<div class="cluster" id="guardStats"></div>
+<div id="guardStatus" class="muted"></div>
+<p id="avStatus"></p>
+<div class="edit"><select id="avTarget" aria-label="Область ClamAV"></select><button class="key" id="av">Проверить ClamAV</button><button id="stopAV">Прервать</button></div>
+<details><summary>Что проверяется</summary><p>Guard сопоставляет файлы автозапуска и расширения Chromium с предыдущим снимком. Появление записи или соединения требует проверки и само по себе не доказывает заражение. При доступном счётчике простоя отслеживает запуски и нагрузку после пяти минут без ввода. Проверка содержимого требует ClamAV и обновлённых баз. Файлы не удаляются. Автоматический режим включается в настройках.</p></details>
+<div class="edit"><h3>Журнал</h3><label><input id="away" type="checkbox"> В простое</label><label><input id="critical" type="checkbox"> С предупреждениями</label><input id="searchLog" type="text" placeholder="Событие, программа, PID" aria-label="Поиск по журналу"></div><div id="log" class="feed"></div>
+</div>
+<div id="files" hidden><details id="explorer"><summary>Просмотр папки</summary><div class="edit"><button id="back">Назад</button><input id="lookup" type="text" aria-label="Поиск в папке" placeholder="Поиск по имени"><button id="find">Найти</button></div><p id="where"></p><div id="entries" class="feed"></div></details><div class="edit"><select id="mode" aria-label="Раздел анализа"><option value="Folders">Папки</option><option value="Large">Крупные файлы</option><option value="Recent">Недавние программы и скрипты</option><option value="Gaps">Пропуски</option></select><input id="filterFile" type="text" placeholder="Фильтр по пути" aria-label="Фильтр по пути"></div><div class="feed" id="fileList"></div></div>
+<div id="review" hidden><h3>Совпадения и кэш Python</h3><p>Для добавленных и обнаруженных проектов. Сравнение проверяет SHA-256 копий или заголовок кэша и исходный файл. Для переноса копии нужна метка «Временная». В Корзину можно переместить только проверенный объект внутри домашней папки.</p><div id="pairs" class="feed"></div></div>
+<div id="labels" hidden><h2>Важность данных</h2><p>Метки доступны для существующих файлов и папок отслеживаемых проектов. Метки «Сохранить» и «Проверить» защищают объект от очистки в Pulse.</p>
+<div class="edit"><input id="markPath" type="text" placeholder="Путь к объекту" aria-label="Путь к объекту"><select id="level" aria-label="Важность"><option value="keep">Сохранить</option><option value="review">Проверить</option><option value="rebuildable">Восстановимая</option><option value="temporary">Временная</option></select></div>
+<div class="edit"><input id="reason" type="text" maxlength="200" placeholder="Основание" aria-label="Основание"><input id="restore" type="text" maxlength="250" placeholder="Как восстановить" aria-label="Способ восстановления"><button id="saveMark" class="key">Записать</button></div><div id="markList" class="feed"></div></div>
+<div id="codex" hidden><h2>Codex</h2><div id="sessions"></div><details><summary>Подключить Pulse через MCP</summary><p>Скопируйте блок в config.toml своего профиля Codex и перезапустите клиент. Если раздел pulse уже есть, обновите его. Путь должен оставаться постоянным.</p><pre id="toml"></pre><small>Пять сводок и mark_data. MCP не предоставляет доступ к переносу файлов в Корзину, изменению настроек и запуску произвольных команд.</small></details>
+<div class="edit"><h3>Папки проектов</h3><button id="refresh">Обновить</button></div><div id="projects" class="feed"></div><h3>Процессы</h3><div class="edit"><input type="text" id="findProc" aria-label="Поиск процессов" placeholder="Имя, PID, группа"></div><div id="processes" class="feed"></div></div>
+<div id="prefs" hidden><h2>Мониторинг</h2>
+<div class="edit"><label><input type="checkbox" id="login">Запускать при входе</label><label><input type="checkbox" id="notify">Уведомления системы</label><label><input type="checkbox" id="pause">Пауза проверок Guard</label></div>
+<div class="edit"><label><input type="checkbox" id="idleAV">Еженедельная проверка ClamAV в простое</label><label><input type="checkbox" id="autoMark">Метки новых крупных данных</label></div>
+<p>Полная проверка может занять несколько часов. Автоматический запуск требует питания от сети, низкой нагрузки и не менее пяти минут простоя. При возвращении проверка прерывается.</p>
+<h3>Предупреждать, если свободно меньше</h3>
+<div class="edit"><label>Диск, % <input id="diskMin" type="number" min="0" max="95"></label><label>RAM, % <input id="ramMin" type="number" min="0" max="95"></label><button class="key" id="savePrefs">Применить</button></div>
+<p id="configDir"></p><h3>Добавленные папки</h3><div id="manual"></div></div>
+</section></div>
+<div id="layout"><section><h2>Процессы · RAM</h2><div id="top"></div></section><section><h2>Занято на дисках</h2><div id="disks"></div><p>Прочерк означает, что показатель недоступен. Закрытие вкладки оставляет монитор в фоне. Для выхода нажмите «Завершить Pulse».</p></section></div></main>
 <script>
 const $=id=>document.getElementById(id)
 const key=location.hash.slice(1)||sessionStorage.pulse
@@ -20,7 +79,7 @@ history.replaceState(null,'','/')
 if(key)sessionStorage.pulse=key
 async function api(path,body){
  const res=await fetch('/'+path,{method:body?'POST':'GET',headers:{'X-Pulse':key},body:body&&JSON.stringify(body)})
- if(!res.ok)throw Error('Pulse')
+ if(!res.ok)throw Error((await res.text()).slice(0,200))
  return path==='stop'?null:res.json()
 }
 const node=(tag,text='')=>{let el=document.createElement(tag);el.textContent=text;return el}
@@ -88,10 +147,8 @@ async function poll(){
  order();draw()
  rows('disks',(r.Disks||[]).map(d=>[d.Path,size(d.Used)+' из '+size(d.Total)]))
  rows('top',(r.Top||[]).map(p=>[p.Name+' · '+p.PID,size(p.RAM)]))
- rows('codex',[['Процессы',r.Codex+' из '+r.Count],['Сеансы',r.Sessions],['Файлы истории',r.Files+' · '+size(r.Size)],['Пропуски при чтении',r.Skipped]])
- rows('projects',(r.Projects||[]).map(p=>[p,'']),'Нет доступных рабочих папок')
+ rpt=r;syncPanel()
  $('idle').textContent=r.Idle<0?'Время простоя недоступно':'Без ввода · '+Math.floor(r.Idle/60)+' мин'
- rows('log',(r.Events||[]).slice(-30).reverse().map(e=>[e.Text,clock(e.At)]),'Событий пока нет')
  }catch{$('time').textContent='Нет связи с Pulse';if(popup&&!popup.closed)popup.close()}
  if(!done)timer=setTimeout(poll,5000)
 }
@@ -100,5 +157,144 @@ async function start(){
  try{settings=await api('settings');$('scale').value=settings.Scale||100;for(let id of ['mint','wide','plain'])$(id).checked=settings[id[0].toUpperCase()+id.slice(1)]}catch{}
  poll()
 }
+let tab='guard',dash,files,rpt,ready=false,serial=0
+const one=(id,text)=>$(id).textContent=text
+const btn=(text,action)=>{let b=node('button',text);b.onclick=action;return b}
+function line(name,desc,...actions){
+ const box=node('div');box.className='row'
+ box.append(node('b',name),node('small',desc),...actions);return box
+}
+function show(id,list,empty='Нет записей'){
+ let el=$(id),pos=el.scrollTop
+ el.replaceChildren(...list);if(!list.length)el.textContent=empty;el.scrollTop=pos
+}
+function numbers(id,list){
+ show(id,list.map(([k,v])=>{let el=node('div');el.append(node('small',k),node('br'),node('b',v));return el}))
+}
+function choices(id,items){
+ let sel=$(id),val=sel.value
+ if(sel.dataset.items===JSON.stringify(items))return
+ sel.dataset.items=JSON.stringify(items)
+ sel.replaceChildren(...items.map(([v,k])=>new Option(k,v)))
+ if(items.some(([v])=>v===val))sel.value=val
+}
+function page(id){
+ tab=id
+ for(const b of document.querySelectorAll('nav button')){
+ b.setAttribute('aria-selected',b.dataset.page===id);$(b.dataset.page).hidden=b.dataset.page!==id
+ }
+ $('scope').hidden=!['files','review'].includes(tab)
+ one('feedback','')
+ if(dash)render()
+ syncPanel()
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page))
+function fillMark(path){
+ page('labels');$('markPath').value=path
+ let m=dash.Labels?.find(m=>m.Path===path)
+ $('reason').value=m?.Reason||'';$('restore').value=m?.Restore||'';$('level').value=m?.Level||'keep'
+}
+function render(){
+ const g=dash.Guard,o=dash.Options,r=rpt
+ let targets=[['','Все локальные диски'],[dash.Home,'Моя папка'],...(r.Disks||[]).map(d=>[d.Path,'Диск · '+d.Path]),...(dash.Projects||[]).map(p=>[p,p])]
+ choices('target',targets);choices('avTarget',targets)
+ if(!ready){
+ $('login').checked=dash.Login;$('notify').checked=o.Notify;$('pause').checked=o.Paused;$('idleAV').checked=o.IdleAV;$('autoMark').checked=o.AutoMark
+ $('diskMin').value=o.DiskFree;$('ramMin').value=o.RAMFree;ready=true
+ }
+ if(dash.Invalid)one('feedback','Ошибка настроек или меток. Очистка заблокирована.')
+ if(tab==='guard'){
+ numbers('guardStats',[['Автозапуск',g.Startup],['Расширения',g.Extensions],['TCP',g.Connections<0?'—':g.Connections],['Пропуски',g.Skipped],['Предупреждения',dash.Events.filter(e=>e.Level).length]])
+ one('guardStatus',(g.Platform||'Подготовка')+' · '+(o.Paused?'Проверки на паузе':g.Inventory?'Снимок '+clock(g.Inventory):'Первая проверка')+' '+g.Error)
+ one('avStatus',!g.Engine?'ClamAV не найден. Антивирусное сканирование недоступно.':'ClamAV · '+(g.Status||'Проверка ещё не запускалась')+' · проверено '+g.Scanned+' · обнаружений '+g.Infected+' · ошибок '+g.Failures)
+ $('av').disabled=!g.Engine||g.Running;$('stopAV').disabled=!g.Running
+ const s=$('searchLog').value.toLowerCase()
+ show('log',dash.Events.slice().reverse().filter(e=>(!$('away').checked||e.Away)&&(!$('critical').checked||e.Level)&&(e.Text+' '+e.Kind).toLowerCase().includes(s)).map(e=>{
+ let b=line(e.Text,(e.Away?'Простой · ':'')+new Date(e.At*1000).toLocaleString());if(e.Level)b.classList.add(e.Level>1?'danger':'warning');return b
+ }))
+ }
+ if(tab==='labels')show('markList',dash.Labels.map(m=>line(m.Path+' · '+m.Reason,m.Source+' · '+m.Level,btn('Изменить',()=>fillMark(m.Path)),btn('Снять',()=>{if(confirm('Снять метку с '+m.Path+'?'))act('mark',{Mark:{Path:m.Path,Level:'remove'}})}))))
+ if(tab==='prefs'){
+ one('configDir','Локальный журнал и профиль · '+dash.Config)
+ show('manual',(o.Roots||[]).map(p=>line(p,'',btn('Отключить',()=>act('options',{Options:{...o,Roots:o.Roots.filter(x=>x!==p)}})))))
+ }
+ if(tab==='codex'){
+ one('toml',dash.MCP)
+ rows('sessions',[['Процессы Codex',r.Codex+' из '+r.Count],['Сеансы',r.Sessions],['История',r.Files+' · '+size(r.Size)],['Пропуски',r.Skipped]])
+ show('projects',(dash.Projects||[]).map(p=>line(p,'',btn('Анализ',()=>{page('files');$('target').value=p;act('scan',{Path:p})}))))
+ let s=$('findProc').value.toLowerCase()
+ show('processes',(dash.Processes||[]).filter(p=>(p.PID+' '+p.Name+' '+p.Group).toLowerCase().includes(s)).map(p=>line(p.Name+' · '+p.PID+' '+p.Group,size(p.RAM)+' · пик '+size(p.Peak)+' · TCP '+p.TCP+(r.Platform==='linux'?' · запись '+size(p.Rate)+'/с':''))))
+ }
+}
+function drawFiles(){
+ if(!files)return
+ let a=files.Data,t=files.Active
+ $('abort').disabled=!t.Root;$('analyze').disabled=!!t.Root
+ one('running',t.Root?'Подсчёт · '+t.Root+' · '+t.Files+' файлов · '+size(t.Bytes):a.Root?'Последний анализ · '+a.Root+' · '+(a.At?clock(a.At):'нет доступа')+(a.Partial?' · частично ':' ')+a.Reason:'Выберите папку или диск и запустите анализ')
+ if(!$('target').value&&files.Roots?.length){
+ const items=files.Roots.filter(x=>rpt.Disks?.some(d=>d.Path===x.Root))
+ if(tab==='files'){
+ numbers('stats',items.map(x=>[x.Root+' · '+x.Files+' файлов · пропусков '+x.Skipped,size(x.Bytes)]))
+ show('fileList',files.Roots.map(x=>line(x.Root,size(x.Bytes)+' · '+x.Skipped+' пропусков',btn('Подробнее',()=>{$('target').value=x.Root;syncPanel()}))))
+ return
+ }
+ }
+ if(!a.Root){$('stats').replaceChildren();one('fileList','Ожидание результатов');one('pairs','Ожидание результатов');return}
+ numbers('stats',[['Размер',size(a.Bytes)],['На диске',size(a.Allocated)],['Кэш',size(a.Cache)],['Зависимости',size(a.Deps)],['Логи',size(a.Logs)],['Файлы',a.Files],['Пропуски',a.Skipped]])
+ let mode=$('mode').value,s=$('filterFile').value.toLowerCase()
+ show('fileList',(a[mode]||[]).filter(i=>(i.Path+' '+i.Kind).toLowerCase().includes(s)).map(i=>line(i.Path,i.Kind+(mode==='Gaps'?'':' · '+size(i.Bytes)),...(mode==='Gaps'?[]:[btn('Метка',()=>fillMark(i.Path))]))))
+ show('pairs',(a.Pairs||[]).map(i=>line(i.Path+' ← '+i.Original,size(i.Bytes),btn('Метка',()=>fillMark(i.Path)),i.Verified?btn('В Корзину',()=>{if(confirm('Переместить в системную Корзину?\n'+i.Path))act('trash',{Path:i.Path,Confirm:true})}):btn('Сравнить',()=>act('compare',{Path:i.Path})))))
+}
+async function syncPanel(){
+ if(done||!rpt)return
+ const seq=++serial
+ try{
+ let d=await api('dashboard')
+ if(seq!==serial)return
+ dash=d;render()
+ if(['files','review'].includes(tab)){
+ let result=await api('files',{Path:$('target').value})
+ if(seq===serial){files=result;drawFiles()}
+ }
+ }catch(e){if(!done)one('feedback','Не удалось обновить раздел · '+e.message)}
+}
+async function act(action,body={}){
+ try{await api(action,body);one('feedback','Готово');await syncPanel();return true}catch(e){one('feedback',e.message);return false}
+}
+$('addRoot').onclick=async()=>{
+ const p=$('path').value.trim()
+ if(p&&await act('options',{Options:{...dash.Options,Roots:[...new Set([...(dash.Options.Roots||[]),p])]}})){$('target').value=p;await act('scan',{Path:p})}
+}
+$('analyze').onclick=()=>act('scan',{Path:$('target').value})
+$('abort').onclick=()=>act('stop-scan')
+let historyDirs=[]
+async function browseDir(dir,filter=''){
+ if(!dir)return
+ try{
+ const contents=await api('browse',{Path:dir,Query:filter})
+ if(dir!==historyDirs.at(-1))historyDirs.push(dir)
+ $('back').disabled=historyDirs.length<2
+ one('where',dir+' · пропуски '+contents.Skipped+(contents.Partial?' · показана часть списка':''))
+ show('entries',contents.Items.map(i=>line(i.Path.split('/').pop(),i.Kind==='Папка'?'Папка':size(i.Bytes),...(i.Kind==='Папка'?[btn('Открыть',()=>browseDir(i.Path))]:[]),btn('Метка',()=>fillMark(i.Path)))))
+ }catch(e){one('where',e.message);$('entries').replaceChildren()}
+}
+function beginBrowse(){historyDirs=[];$('lookup').value='';if($('explorer').open)browseDir($('target').value||dash?.Home)}
+$('explorer').ontoggle=beginBrowse
+$('target').onchange=()=>{beginBrowse();syncPanel()}
+$('back').onclick=()=>{historyDirs.pop();browseDir(historyDirs.at(-1))}
+$('find').onclick=()=>browseDir(historyDirs.at(-1),$('lookup').value)
+$('mode').onchange=$('filterFile').oninput=drawFiles
+$('refresh').onclick=()=>act('refresh')
+$('av').onclick=()=>act('av',{Path:$('avTarget').value})
+$('stopAV').onclick=()=>act('stop-av')
+$('saveMark').onclick=()=>act('mark',{Mark:{Path:$('markPath').value,Level:$('level').value,Reason:$('reason').value,Restore:$('restore').value}})
+$('savePrefs').onclick=async()=>{
+ if(!dash)return
+ const on=$('login').checked
+ if(on!==dash.Login&&!await act('login',{On:on}))return
+ await act('options',{Options:{...dash.Options,DiskFree:+$('diskMin').value,RAMFree:+$('ramMin').value,Notify:$('notify').checked,AutoMark:$('autoMark').checked,IdleAV:$('idleAV').checked,Paused:$('pause').checked}})
+}
+for(let id of ['searchLog','away','critical','findProc'])$(id).oninput=()=>{if(dash)render()}
+
 start()
 </script></html>
