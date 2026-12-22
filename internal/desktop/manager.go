@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -16,7 +17,8 @@ import (
 	"time"
 )
 
-const Version = "1.2.0"
+var Version = "1.3.0"
+
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
 const interval = 30 * time.Minute
@@ -34,9 +36,10 @@ type Prefs struct {
 	Dismissed                     string
 }
 type Update struct {
-	Latest, URL, Problem string
-	Checked              int64
-	Checking             bool
+	Latest, URL, Problem, Phase, Installed, From, Result string
+	Offered                                              bool
+	Checked                                              int64
+	Checking                                             bool
 }
 type View struct {
 	Version    string
@@ -46,16 +49,35 @@ type View struct {
 	Notice     string
 }
 type Manager struct {
-	mu, link        sync.Mutex
-	prefs           Prefs
-	update          Update
-	dir, codex, exe string
-	get             func() (string, string, error)
+	mu, link          sync.Mutex
+	target            location
+	tx                *change
+	headless, closing bool
+	quit              func()
+	pending           sync.WaitGroup
+	cancel            context.CancelFunc
+	prefs             Prefs
+	update            Update
+	dir, codex, exe   string
+	get               func() (string, string, error)
 }
 
 var App Manager
 
-func (m *Manager) Start(dir string) {
+func ShouldOffer(b []byte) bool {
+	var v struct{ Version string }
+	return json.Unmarshal(b, &v) == nil && newer("v"+Version, v.Version)
+}
+
+func (m *Manager) Start(dir, flag string, quit func()) {
+	m.quit = quit
+	m.headless = IsHeadless(flag)
+	if flag == "--rollback" {
+		m.update.Result = "Обновление не запустилось. Восстановлена предыдущая версия Pulse."
+	}
+	if flag == "--updated" || flag == "--updated-headless" {
+		m.update.Result = "Pulse обновлён до " + Version + ". Настройки сохранены."
+	}
 	exe, _ := os.Executable()
 	c := codexDir()
 	test := os.Getenv("PULSE_TEST_DIR") != ""
@@ -71,6 +93,7 @@ func (m *Manager) Start(dir string) {
 		}
 	}
 	m.get = fetch
+	m.locate()
 	if !test {
 		go func() {
 			time.Sleep(15 * time.Second)
@@ -104,6 +127,10 @@ func (m *Manager) set(action string, on bool) error {
 		p.ManualOnly = !on
 	case "dismiss":
 		p.Dismissed = m.update.Latest
+		m.update.Offered = false
+		if m.update.Installed != "" {
+			p.Dismissed = Version
+		}
 	default:
 		return errors.New("Неизвестный параметр")
 	}
@@ -121,7 +148,7 @@ func (m *Manager) set(action string, on bool) error {
 	m.prefs = p
 	return nil
 }
-func (m *Manager) DownloadURL() string { m.mu.Lock(); defer m.mu.Unlock(); return m.update.URL }
+
 func (m *Manager) view(full bool) View {
 	m.mu.Lock()
 	v := View{Version: Version, Prefs: m.prefs, Update: m.update}
@@ -171,9 +198,10 @@ type Release struct {
 	Tag               string `json:"tag_name"`
 	Draft, Prerelease bool
 	Assets            []struct {
-		Name string
-		URL  string `json:"browser_download_url"`
-		Size int64
+		Name   string
+		URL    string `json:"browser_download_url"`
+		Size   int64
+		Digest string
 	}
 }
 
@@ -191,7 +219,7 @@ func selectRelease(r Release, platform, arch string) (string, string, error) {
 	}
 	return "", "", invalid
 }
-func fetch() (string, string, error) {
+func readRelease() (Release, error) {
 	fail := errors.New("GitHub недоступен. Проверь интернет и повтори позже.")
 	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequest("GET", latest, nil)
@@ -199,24 +227,31 @@ func fetch() (string, string, error) {
 	req.Header.Set("User-Agent", "Pulse-Release-Check")
 	res, e := client.Do(req)
 	if e != nil {
-		return "", "", fail
+		return Release{}, fail
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 403 || res.StatusCode == 429 {
-		return "", "", errors.New("GitHub ограничил запросы. Повтори проверку позже.")
+		return Release{}, errors.New("GitHub ограничил запросы. Повтори проверку позже.")
 	}
 	if res.StatusCode != 200 {
-		return "", "", fail
+		return Release{}, fail
 	}
 	var r Release
 	if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&r) != nil {
-		return "", "", fail
+		return Release{}, fail
+	}
+	return r, nil
+}
+func fetch() (string, string, error) {
+	r, e := readRelease()
+	if e != nil {
+		return "", "", e
 	}
 	return selectRelease(r, runtime.GOOS, runtime.GOARCH)
 }
 func (m *Manager) check() {
 	m.mu.Lock()
-	if m.update.Checking {
+	if m.update.Checking || m.update.Phase != "" {
 		m.mu.Unlock()
 		return
 	}
@@ -234,7 +269,7 @@ func (m *Manager) check() {
 	}
 	m.update.Latest = strings.TrimPrefix(t, "v")
 	m.update.URL = ""
-	if newer(t, Version) {
+	if newer(t, Version) && (m.target.Version == "" || newer(t, m.target.Version)) {
 		m.update.URL = u
 	}
 }
@@ -258,6 +293,17 @@ func (m *Manager) Handle(w http.ResponseWriter, r *http.Request) {
 		}
 		var e error
 		switch q.Action {
+		case "install":
+			e = m.install()
+		case "seen":
+			m.mu.Lock()
+			m.update.Result = ""
+			m.mu.Unlock()
+		case "offer":
+			m.mu.Lock()
+			m.update.Offered = true
+			m.mu.Unlock()
+			go m.check()
 		case "check":
 			m.check()
 		case "connect", "disconnect":

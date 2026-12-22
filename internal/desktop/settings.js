@@ -1,7 +1,7 @@
 'use strict'
 window.PulseSettings=(()=>{
  const by=id=>document.getElementById(id)
- let win=false,request,latest,locked=false,seq=0
+ let win=false,request,latest,locked=false,seq=0,progressTimer
  const css=document.createElement('style')
  css.textContent=`
  .pgCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px;margin-bottom:16px}
@@ -10,7 +10,7 @@ window.PulseSettings=(()=>{
  .pgChip{font-size:12px;padding:4px 9px;border-radius:8px;background:#a5acdd22;color:#e3e7ff}.pgChip.active{color:#7ef4d4;background:#52efd91a}
  .pgCard p,.pgCard small{color:var(--sub,#bfcae8);font-size:13px;margin:0;line-height:1.55}.pgBtns{margin-top:auto}
  .pgBanner{border:1px solid #70e7d850;background:#153447f5;color:#e9fff8;padding:12px 16px;border-radius:15px;margin:0 0 16px}
- .pgBanner strong{margin-right:auto}.pgCard [hidden],.pgBanner[hidden],.pgBanner [hidden],#pgMsg[hidden]{display:none!important}
+ .pgBanner strong{margin-right:auto;min-width:0;flex:1 1 270px;overflow-wrap:anywhere;font-size:14px}.pgBanner small{font-weight:400;display:block;margin-top:3px;color:#c3e4eb}.pgCard p{overflow-wrap:anywhere}.pgCard [hidden],.pgBanner[hidden],.pgBanner [hidden],#pgMsg[hidden]{display:none!important}
  .pgCards button,.pgBanner button{min-height:34px;padding:7px 12px;border-radius:10px;font-size:13px;font-weight:600;background:#ffffff0b;border:1px solid #a8cffa42;color:inherit}
  .pgCards button.primary,.pgBanner button.primary,#suite .pgCards button.primary{background:#80eddc;color:#102537;border:1px solid #9bf7e5}
  .pgCards button:hover,.pgBanner button:hover{border-color:#82ebdc;filter:brightness(1.09)}
@@ -33,7 +33,7 @@ window.PulseSettings=(()=>{
  <div class="pgCard"><div class="pgTitle"><h2>Обновления</h2><span class="pgChip" id="pgVer">Pulse</span></div>
  ${opt('pgAuto','Проверять автоматически')}
  <p id="pgResult" aria-live="polite">Проверка через GitHub каждые 30 минут</p>
- <div class="pgBtns"><button type="button" id="pgCheck">Проверить обновления</button><button type="button" class="primary" id="pgDownload" hidden>Скачать</button></div></div>
+ <div class="pgBtns"><button type="button" id="pgCheck">Проверить обновления</button><button type="button" class="primary" id="pgDownload" hidden>Обновить</button></div></div>
  ${win?`<div class="pgCard"><div class="pgTitle"><h2>Уведомления</h2></div>
  ${opt('pgNotify','Уведомления Pulse в Windows')}${opt('pgGuard','Предупреждения Pulse Guard')}
  <small>При отключении события останутся в журнале Pulse.</small></div>`:''}</div>`
@@ -43,11 +43,24 @@ window.PulseSettings=(()=>{
  el.hidden=!text;el.textContent=text;el.classList.toggle('bad',error)
  }
  function display(data){
+ if(!data.Connection&&latest?.Connection)data.Connection=latest.Connection
  latest=data
  const {Update:u,Prefs:p,Connection:c}=data
  const banner=by('pgBanner')
- banner.hidden=!u.URL||p.Dismissed===u.Latest||p.ManualOnly
- by('pgNew').textContent='Доступна новая версия Pulse '+u.Latest
+ const offered=!!(u.URL||u.Installed)
+ const version=u.URL?u.Latest:data.Version
+ const installed=u.Installed?'Найдена установка Pulse '+u.From:'Доступна новая версия Pulse '+version
+ const detail=u.Installed?'Обновить до '+version+' в папке прежней установки · '+u.Installed:'Pulse перезапустится с сохранением настроек.'
+ const result=!!u.Result&&!u.Phase
+ banner.hidden=!result&&!u.Phase&&(!offered||(!u.Offered&&(p.Dismissed===version||p.ManualOnly&&!u.Installed)))
+ by('pgNew').textContent=u.Phase||u.Result||u.Problem||installed
+ by('pgHint').textContent=u.Phase?(!win&&u.Phase.startsWith('Перезапускаю')?'Откроется новая вкладка. Эту можно закрыть.':'Настройки сохранятся. Дождись перезапуска.'):result?'':detail
+ by('pgGet').hidden=!!u.Phase||result
+ by('pgGet').disabled=locked||u.Checking
+ by('pgLater').hidden=!!u.Phase
+ by('pgLater').textContent=result?'Понятно':'Пропустить эту версию'
+ clearTimeout(progressTimer)
+ if(u.Phase)progressTimer=setTimeout(()=>refresh(false),450)
  if(!by('pgCards'))return
  by('pgVer').textContent='v'+data.Version
  by('pgAuto').checked=!p.ManualOnly
@@ -65,17 +78,18 @@ window.PulseSettings=(()=>{
  by('pgRemove').hidden=!c.Managed
  }
  const when=u.Checked?new Date(u.Checked*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''
- by('pgCheck').disabled=locked||u.Checking
+ by('pgCheck').disabled=locked||u.Checking||!!u.Phase
  by('pgCheck').textContent=u.Checking?'Проверяем…':'Проверить обновления'
- by('pgResult').textContent=u.Checking?'Проверяем GitHub…':u.Problem||(u.URL?'Доступна версия '+u.Latest:u.Checked?'Версия актуальна · '+when:p.ManualOnly?'Только по запросу':'Через GitHub каждые 30 минут')
- by('pgDownload').hidden=!u.URL
- by('pgDownload').textContent='Скачать '+u.Latest
+ by('pgResult').textContent=u.Phase?u.Phase:u.Checking?'Проверяем GitHub…':u.Problem||(u.Installed?detail:u.URL?'Доступна версия '+u.Latest:u.Checked?'Версия актуальна · '+when:p.ManualOnly?'Только по запросу':'Через GitHub каждые 30 минут')
+ by('pgDownload').hidden=!offered||!!u.Phase
+ by('pgDownload').disabled=locked||u.Checking
+ by('pgDownload').textContent='Обновить до '+version
  }
  async function refresh(full){
  if(locked)return
  const id=++seq
  try{const d=await request('control'+(full?'':'?brief=1'));if(id===seq)display(d)}
- catch(e){if(full)message(e.message,true)}
+ catch(e){if(latest?.Update.Phase&&!win){by('pgNew').textContent='Перезапуск Pulse';by('pgHint').textContent='После запуска откроется новая вкладка. Эту можно закрыть.';progressTimer=setTimeout(()=>refresh(false),2000)}else if(full)message(e.message,true)}
  }
  async function submit(Action,On){
  if(locked)return
@@ -89,10 +103,9 @@ window.PulseSettings=(()=>{
  catch(e){message(e.message,true)}
  finally{locked=false;controls.forEach(b=>b.disabled=false);if(d)display(d);if(!d||!d.Connection)await refresh(true)}
  }
- function download(){
- if(!latest?.Update.URL)return
- if(win){request('download',{}).then(()=>message('Загрузка открыта в браузере. Для замены файла заверши Pulse через трей.')).catch(e=>message(e.message,true))}
- else{const a=document.createElement('a');a.href=latest.Update.URL;a.rel='noopener noreferrer';a.target='_blank';a.click()}
+ function install(){
+ if(!latest||latest.Update.Phase)return
+ submit('install')
  }
  function bind(){
  by('pgConnect').onclick=()=>{const c=latest?.Connection;if(!c?.Available)return refresh(true);submit(c.Connected?'test':'connect')}
@@ -103,16 +116,16 @@ window.PulseSettings=(()=>{
  by('pgGuard').onchange=e=>submit('guard',e.target.checked)
  }
  by('pgCheck').onclick=()=>submit('check')
- by('pgDownload').onclick=download
+ by('pgDownload').onclick=install
  refresh(true)
  }
  function start(api,windows){
  win=windows;request=api
  const el=document.createElement('div')
  el.id='pgBanner';el.hidden=true;el.className='pgBanner';el.setAttribute('role','status')
- el.innerHTML='<strong id="pgNew"></strong><button class="primary" id="pgGet">Скачать обновление</button><button id="pgLater">Пропустить эту версию</button>'
+ el.innerHTML='<strong><span id="pgNew"></span><small id="pgHint"></small></strong><button class="primary" id="pgGet">Обновить</button><button id="pgLater">Пропустить эту версию</button>'
  document.querySelector('main header').after(el)
- by('pgGet').onclick=download;by('pgLater').onclick=()=>submit('dismiss')
+ by('pgGet').onclick=install;by('pgLater').onclick=()=>submit(latest?.Update.Result?'seen':'dismiss')
  const tick=()=>{if(!document.hidden)refresh(!!by('pgCards')&&!by('pgCards').closest('[hidden]'))}
  refresh(false);setInterval(tick,20000);document.addEventListener('visibilitychange',tick)
  }

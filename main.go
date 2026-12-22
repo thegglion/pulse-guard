@@ -105,13 +105,6 @@ func (ep endpoint) handler(m *Monitor) http.Handler {
 		case "GET /api/control", "POST /api/control":
 			desktop.App.Handle(w, r)
 			return
-		case "POST /api/download":
-			u := desktop.App.DownloadURL()
-			if u == "" || windows.ShellExecute(0, nil, windows.StringToUTF16Ptr(u), nil, nil, windows.SW_SHOWNORMAL) != nil {
-				http.Error(w, "Не удалось открыть загрузку в браузере.", 400)
-				return
-			}
-			data = true
 		case "POST /api/open":
 			showWindow(ep.url()+"/#"+ep.Key, m.dir)
 			data = true
@@ -321,6 +314,10 @@ func longSystemRoot(path string) string {
 	return path
 }
 func main() {
+	if desktop.VersionCommand() {
+		return
+	}
+	defer desktop.App.Finish()
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return
@@ -361,6 +358,12 @@ func launch(dir, home, flag string) error {
 		}
 		for range 25 {
 			if ep, ok := endpointAt(dir); ok {
+				if b, e := ep.call("control?brief=1", nil); e == nil && desktop.ShouldOffer(b) {
+					if _, e = ep.call("control", []byte(`{"Action":"offer"}`)); e != nil {
+						windows.MessageBox(0, windows.StringToUTF16Ptr("Работает предыдущая версия Pulse без автоустановки. Заверши мониторинг через трей, затем снова запусти скачанную версию."), windows.StringToUTF16Ptr("Обновление Pulse"), windows.MB_OK|windows.MB_ICONINFORMATION)
+						return nil
+					}
+				}
 				ep.open()
 				return nil
 			}
@@ -386,7 +389,7 @@ func launch(dir, home, flag string) error {
 		profileWarning = invalidProfile.Error()
 	}
 	sharedRoot = personal.SharedFolder
-	desktop.App.Start(dir)
+	desktop.App.Start(dir, flag, systray.Quit)
 	m := newMonitor(dir, home)
 	m.defense.start(dir)
 	m.coverage.init(dir, &m.defense)
@@ -429,10 +432,11 @@ func launch(dir, home, flag string) error {
 		systray.AddSeparator()
 		systray.AddMenuItem("Завершить мониторинг", "").Click(systray.Quit)
 		go m.capacityLoop()
+		desktop.Ready(flag)
 		if os.Getenv("PULSE_TEST_DIR") == "" || os.Getenv("PULSE_TEST_WIDGET") == "1" {
 			go runWidget(m.dir, func() WidgetData { return m.health.current().Data }, ep.open, func() { m.health.visible(false) }, &m.defense)
 		}
-		if flag != "--background" {
+		if flag != "--background" && !desktop.IsHeadless(flag) {
 			ep.open()
 		}
 	}, func() {})

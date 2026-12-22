@@ -1,0 +1,41 @@
+// This file is used ONLY by the test build overlay for an older client.
+// The target of the update is always the unmodified packaged release.
+package desktop
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"runtime"
+)
+
+type fixtureTransport struct{}
+
+func init() { http.DefaultTransport = fixtureTransport{} }
+
+func (fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Hostname() == "127.0.0.1" {
+		return (&http.Transport{}).RoundTrip(req)
+	}
+	pkg, e := os.ReadFile(os.Getenv("FIXTURE_PACKAGE"))
+	if e != nil {
+		return nil, e
+	}
+	name := assetName(runtime.GOOS, runtime.GOARCH)
+	tag := "v" + os.Getenv("FIXTURE_VERSION")
+	url := repo + "download/" + tag + "/" + name
+	switch req.URL.String() {
+	case latest:
+		pkg = []byte(fmt.Sprintf(`{"tag_name":%q,"assets":[{"name":%q,"size":%d,"digest":"sha256:%x","browser_download_url":%q}]}`, tag, name, len(pkg), sha256.Sum256(pkg), url))
+	case url:
+		if _, e := os.Stat(os.Getenv("FIXTURE_PACKAGE") + ".bad"); e == nil {
+			pkg[0] ^= 1
+		}
+	default:
+		return nil, fmt.Errorf("unexpected request")
+	}
+	return &http.Response{StatusCode: 200, ContentLength: int64(len(pkg)), Body: io.NopCloser(bytes.NewReader(pkg)), Header: make(http.Header), Request: req}, nil
+}

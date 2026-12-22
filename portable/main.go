@@ -314,6 +314,10 @@ func handler(host, key string, quit func()) http.Handler {
 	})
 }
 func main() {
+	if desktop.VersionCommand() {
+		return
+	}
+	defer desktop.App.Finish()
 	if len(os.Args) > 1 && os.Args[1] == "--check" {
 		r := Report{CPU: -1, GPU: -1}
 		metrics(&r, 0)

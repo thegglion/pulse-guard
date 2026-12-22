@@ -59,7 +59,7 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             mkdir -p Pulse.app/Contents/MacOS Pulse.app/Contents/Resources
             cp portable/Info.plist Pulse.app/Contents/
-            cp licenses/go.txt licenses/go-toml.txt Pulse.app/Contents/Resources/
+            cp licenses/go.txt licenses/go-toml.txt licenses/sys.txt Pulse.app/Contents/Resources/
             mv Pulse Pulse.app/Contents/MacOS/
             codesign --force --sign - Pulse.app
             codesign --verify --strict Pulse.app
@@ -68,8 +68,17 @@ jobs:
             ditto -c -k --keepParent Pulse.app "dist/Pulse-$PLATFORM.zip"
           else
             PULSE_BINARY="$PWD/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
-            tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt licenses/go-toml.txt
+            tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt licenses/go-toml.txt licenses/sys.txt
           fi
+      - name: Test full in-place update and restart
+        shell: bash
+        run: |
+          set -eu
+          case "$RUNNER_OS" in
+            Windows) python tests/update.py dist/Pulse.exe dist/Pulse.exe ;;
+            macOS) python3 tests/update.py "dist/Pulse-$PLATFORM.zip" Pulse.app/Contents/MacOS/Pulse ;;
+            Linux) python3 tests/update.py "dist/Pulse-$PLATFORM.tar.gz" ./Pulse ;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

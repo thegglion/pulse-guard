@@ -58,7 +58,7 @@ func TestControls(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PULSE_TEST_DIR", dir)
 	m := new(Manager)
-	m.Start(dir)
+	m.Start(dir, "", nil)
 	call := func(payload string, code int) {
 		w := httptest.NewRecorder()
 		m.Handle(w, httptest.NewRequest("POST", "/control", strings.NewReader(payload)))
@@ -76,12 +76,12 @@ func TestControls(t *testing.T) {
 	call(`{"Action":"automatic","On":false}`, 200)
 	m.get = func() (string, string, error) { return "v99.1.0", "example", nil }
 	call(`{"Action":"check"}`, 200)
-	if m.DownloadURL() != "example" {
+	if m.view(false).Update.URL != "example" {
 		t.Fatal("no update")
 	}
 	call(`{"Action":"dismiss"}`, 200)
 	fresh := new(Manager)
-	fresh.Start(dir)
+	fresh.Start(dir, "", nil)
 	if fresh.Allowed(false) || fresh.Allowed(true) || !fresh.prefs.GuardMuted || !fresh.prefs.ManualOnly || fresh.prefs.Dismissed != "99.1.0" {
 		t.Fatal("preferences not saved")
 	}

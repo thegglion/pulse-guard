@@ -356,7 +356,12 @@ func run(flag string) error {
 		}
 		for range 25 {
 			if ep, ok := existing(); ok {
-				openPanel(ep, flag == "--headless")
+				if b, e := ep.call("control?brief=1", nil); e == nil && desktop.ShouldOffer(b) {
+					if _, e = ep.call("control", []byte(`{"Action":"offer"}`)); e != nil {
+						fmt.Fprintln(os.Stderr, "Заверши текущую версию Pulse и запусти загруженную копию ещё раз.")
+					}
+				}
+				openPanel(ep, desktop.IsHeadless(flag))
 				return nil
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -374,13 +379,21 @@ func run(flag string) error {
 	}
 	defer os.Remove(filepath.Join(baseDir, "instance.json"))
 	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
-	srv.Handler = handler(ln.Addr().String(), ep.Key, func() { stopAV(); cancelScan(); srv.Close() })
-	desktop.App.Start(baseDir)
+	quit := func() { stopAV(); cancelScan(); srv.Close() }
+	srv.Handler = handler(ln.Addr().String(), ep.Key, quit)
+	desktop.App.Start(baseDir, flag, quit)
 	loadJournal()
 	go sample(home)
 	go guardLoop()
-	if flag != "--background" {
-		go openPanel(ep, flag == "--headless")
+	if flag == "--updated" || flag == "--updated-headless" {
+		go func() {
+			if _, ok := existing(); ok {
+				desktop.Ready(flag)
+			}
+		}()
+	}
+	if flag != "--background" && flag != "--updated-headless" {
+		go openPanel(ep, desktop.IsHeadless(flag))
 	}
 	if e = srv.Serve(ln); e != nil && e != http.ErrServerClosed {
 		return e
