@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"pulse/internal/desktop"
 	"pulse/internal/shield"
-	"runtime"
+
 	"strconv"
 	"strings"
 	"sync"
@@ -316,16 +316,6 @@ func ensureBackground(_ string) (endpoint, bool) {
 	}
 	return endpoint{}, false
 }
-func openPanel(ep endpoint, headless bool) {
-	url := ep.url() + "/#" + ep.Key
-	path := "/usr/bin/xdg-open"
-	if runtime.GOOS == "darwin" {
-		path = "/usr/bin/open"
-	}
-	if headless || exec.Command(path, url).Run() != nil {
-		fmt.Println(url)
-	}
-}
 func run(flag string) error {
 	home, e := os.UserHomeDir()
 	if e != nil {
@@ -362,7 +352,11 @@ func run(flag string) error {
 						fmt.Fprintln(os.Stderr, "Заверши текущую версию Pulse и запусти загруженную копию ещё раз.")
 					}
 				}
-				openPanel(ep, desktop.IsHeadless(flag))
+				if desktop.IsHeadless(flag) {
+					fmt.Println(ep.url() + "/#" + ep.Key)
+				} else if _, err := ep.call("show", []byte("{}")); err != nil {
+					return errors.New("Заверши старую версию Pulse через её меню и снова открой приложение.")
+				}
 				return nil
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -382,6 +376,17 @@ func run(flag string) error {
 	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	quit := func() { stopAV(); cancelScan(); srv.Close() }
 	srv.Handler = handler(ln.Addr().String(), ep.Key, quit)
+	desktop.App.Idle = func() bool {
+		if !canWork() {
+			return false
+		}
+		scans.Lock()
+		active := scans.cancel != nil
+		scans.Unlock()
+		guard.Lock()
+		defer guard.Unlock()
+		return !active && !guard.view.Running
+	}
 	desktop.App.Start(baseDir, flag, quit)
 	loadJournal()
 	shield.App.Start(baseDir, home, nil, func() bool { return options().Paused }, func(i shield.Item) {
@@ -393,18 +398,5 @@ func run(flag string) error {
 	})
 	go sample(home)
 	go guardLoop()
-	if flag == "--updated" || flag == "--updated-headless" {
-		go func() {
-			if _, ok := existing(); ok {
-				desktop.Ready(flag)
-			}
-		}()
-	}
-	if flag != "--background" && flag != "--updated-headless" {
-		go openPanel(ep, desktop.IsHeadless(flag))
-	}
-	if e = srv.Serve(ln); e != nil && e != http.ErrServerClosed {
-		return e
-	}
-	return nil
+	return servePanel(srv, ln, ep, flag, quit)
 }

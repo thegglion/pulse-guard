@@ -1,13 +1,16 @@
 ;
 window.PulseShield=(()=>{
  const $=id=>document.getElementById(id)
- let api,root,win,scanTimer,idleTimer,last
+ let api,root,win,scanTimer,last
  const css=document.createElement('style')
  css.textContent=`
  body{isolation:isolate}
- #pgSky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
- #pgSky:before,#pgSky:after{content:'';position:absolute;inset:-14% -28% 42%;background:radial-gradient(ellipse at 38% 30%,#974bff42,transparent 42%),radial-gradient(ellipse at 73% 10%,#24eaff41,transparent 40%);animation:pgDrift 18s ease-in-out infinite alternate}
- #pgSky:after{inset:50% -25% -16%;background:radial-gradient(ellipse at 25% 80%,#306cff2b,transparent 42%),radial-gradient(ellipse at 77% 97%,#ec4d991e,transparent 34%);animation:pgDrift 24s -12s ease-in-out infinite alternate-reverse}
+ #pgSky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden;background:linear-gradient(180deg,#0d103320,#070a1c24)}
+ #pgSky svg{position:absolute;top:-30px;left:-32%;width:164%;height:clamp(170px,31vh,365px);animation:pgWave 10s -4s ease-in-out infinite alternate;opacity:.76}
+ #pgSky svg+svg{top:auto;bottom:-4%;opacity:.42;animation:pgWave 14s -8s ease-in-out infinite alternate-reverse;rotate:180deg}
+ @keyframes pgWave{from{transform:translate(-14%,-6%) scaleY(.88)}to{transform:translate(15%,8%) scaleY(1.13)}}
+ #pgSky:before,#pgSky:after{content:'';position:absolute;inset:-14% -28% 42%;background:radial-gradient(ellipse at 38% 30%,#974bff87,transparent 42%),radial-gradient(ellipse at 73% 10%,#24eaff74,transparent 40%);animation:pgDrift 8s -4s ease-in-out infinite alternate}
+ #pgSky:after{inset:50% -25% -16%;background:radial-gradient(ellipse at 25% 80%,#306cff2b,transparent 42%),radial-gradient(ellipse at 77% 97%,#ec4d991e,transparent 34%);animation:pgDrift 11s -12s ease-in-out infinite alternate-reverse}
  @keyframes pgDrift{from{transform:translate(-9%,-4%) rotate(-7deg);opacity:.5}to{transform:translate(12%,7%) rotate(9deg);opacity:1}}
  @keyframes pgIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
  @keyframes pgBreath{50%{box-shadow:0 0 0 8px #61faca00,0 0 16px #68eaff33}}
@@ -55,7 +58,7 @@ window.PulseShield=(()=>{
  #webPulse ul,#webPulse ol{padding-left:20px;margin:10px 0;color:#d4def2;font-size:13px}
  #wpList{max-height:332px;overflow:auto;scrollbar-gutter:stable}
  #wpURLResult{overflow-wrap:anywhere}
- .pgPause #pgSky:before,.pgPause #pgSky:after,.pgPause .led,.pgPause .wpGlyph:after{animation-play-state:paused}
+ .pgPause #pgSky svg,.pgPause #pgSky:before,.pgPause #pgSky:after,.pgPause .led,.pgPause .wpGlyph:after{animation-play-state:paused}
  .pgStill #pgSky,.pgStill .wpGlyph:after{display:none}
  .pgStill *,.pgStill *:before,.pgStill *:after{animation:none!important;transition:none!important}
  @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}#pgSky{display:none}html:not(.pgStill) button:active:not(:disabled){transform:none}}
@@ -173,6 +176,10 @@ window.PulseShield=(()=>{
  function start(request,windows){
  api=request;win=windows
  const sky=document.createElement('div')
+ sky.innerHTML=[1,2].map(n=>`<svg viewBox="0 0 1600 260" preserveAspectRatio="none"><defs>
+ <linearGradient id="tide${n}"><stop stop-color="#6574fa" stop-opacity="0"/><stop offset=".27" stop-color="#b35cff"/><stop offset=".5" stop-color="#648dff"/><stop offset=".7" stop-color="#49ffeb"/><stop offset="1" stop-color="#408fff" stop-opacity="0"/></linearGradient>
+ <path id="line${n}" d="M0 140 C340 330 430 -94 780 106 S1220 -36 1600 132"/></defs>
+ <g fill="none" stroke="url(#tide${n})"><use href="#line${n}" stroke-width="45" opacity=".045"/><use href="#line${n}" stroke-width="18" opacity=".08"/><use href="#line${n}" stroke-width="6" opacity=".22"/><use href="#line${n}" stroke-width="1.8"/><use href="#line${n}" y="14" opacity=".36"/></g></svg>`).join('')
  sky.id='pgSky';sky.setAttribute('aria-hidden','true');document.body.prepend(sky)
  root=document.createElement('section')
  root.id='webPulse';root.innerHTML=panel
@@ -200,10 +207,9 @@ window.PulseShield=(()=>{
  }
  const awake=()=>{
  document.documentElement.classList.toggle('pgPause',document.hidden)
- clearTimeout(idleTimer)
- idleTimer=setTimeout(()=>document.documentElement.classList.add('pgPause'),45000)
+
  }
- for(const evt of ['pointerdown','keydown','wheel'])document.addEventListener(evt,awake,{passive:true})
+
  document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden&&!root.hidden)refresh()})
  awake();show(!win)
  }

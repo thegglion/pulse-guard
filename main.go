@@ -393,8 +393,19 @@ func launch(dir, home, flag string) error {
 		profileWarning = invalidProfile.Error()
 	}
 	sharedRoot = personal.SharedFolder
-	desktop.App.Start(dir, flag, systray.Quit)
 	m := newMonitor(dir, home)
+	desktop.App.Idle = func() bool {
+		if inputIdle() < 300 || m.volumes.Snapshot().Scanning {
+			return false
+		}
+		m.mu.RLock()
+		scanning := m.live.Status.Scanning
+		m.mu.RUnlock()
+		m.review.mu.RLock()
+		defer m.review.mu.RUnlock()
+		return !scanning && !m.review.running
+	}
+	desktop.App.Start(dir, flag, systray.Quit)
 	m.defense.start(dir)
 	shield.App.Start(dir, home, personal.BrowserRoots, func() bool { return false }, func(i shield.Item) {
 		d := &m.defense

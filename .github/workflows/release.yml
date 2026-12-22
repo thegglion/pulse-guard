@@ -2,6 +2,7 @@ name: Build, test and release Pulse
 on:
   workflow_dispatch:
   push:
+    branches: ['desktop-check']
     tags: ['v*']
 permissions:
   contents: read
@@ -12,7 +13,7 @@ jobs:
       matrix:
         include:
           - {runner: windows-latest, name: Windows-x64, arch: amd64}
-          - {runner: macos-26, name: macOS-arm64, arch: arm64}
+          - {runner: macos-latest, name: macOS-arm64, arch: arm64}
           - {runner: macos-15-intel, name: macOS-x64, arch: amd64}
           - {runner: ubuntu-24.04, name: Linux-x64, arch: amd64}
           - {runner: ubuntu-24.04-arm, name: Linux-arm64, arch: arm64}
@@ -20,7 +21,7 @@ jobs:
     timeout-minutes: 18
     env:
       PLATFORM: ${{ matrix.name }}
-      CGO_ENABLED: '0'
+      CGO_ENABLED: ${{ matrix.name == 'Windows-x64' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -42,6 +43,11 @@ jobs:
           go vet ./...
           if ($LASTEXITCODE) { exit 1 }
           go build -buildvcs=false -trimpath -ldflags "-s -w -H=windowsgui" -o dist/Pulse.exe .
+      - if: runner.os == 'Linux'
+        name: Install native window dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth dbus-x11
       - if: matrix.name == 'Linux-x64'
         name: Test ClamAV with a harmless local signature
         run: |
@@ -65,9 +71,11 @@ jobs:
             codesign --verify --strict Pulse.app
             Pulse.app/Contents/MacOS/Pulse --check
             PULSE_BINARY="$PWD/Pulse.app/Contents/MacOS/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
+            python3 tests/window.py Pulse.app/Contents/MacOS/Pulse
             ditto -c -k --keepParent Pulse.app "dist/Pulse-$PLATFORM.zip"
           else
             PULSE_BINARY="$PWD/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
+            xvfb-run -a dbus-run-session -- python3 tests/window.py ./Pulse
             tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt licenses/go-toml.txt licenses/sys.txt
           fi
       - name: Test full in-place update and restart

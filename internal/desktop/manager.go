@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-var Version = "1.4.2"
+var Version = "1.5.0"
 
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
@@ -34,8 +34,8 @@ func Script(w http.ResponseWriter) {
 }
 
 type Prefs struct {
-	Muted, GuardMuted, ManualOnly, Still bool
-	Dismissed                            string
+	Muted, GuardMuted, ManualOnly, Still, AutoInstall bool
+	Dismissed                                         string
 }
 type Update struct {
 	Latest, URL, Problem, Phase, Installed, From, Result string
@@ -61,6 +61,7 @@ type Manager struct {
 	prefs             Prefs
 	update            Update
 	dir, codex, exe   string
+	Idle              func() bool
 	get               func() (string, string, error)
 }
 
@@ -106,6 +107,7 @@ func (m *Manager) Start(dir, flag string, quit func()) {
 				if run {
 					m.check()
 				}
+				m.tryAutomatic()
 				time.Sleep(time.Minute)
 			}
 		}()
@@ -129,12 +131,18 @@ func (m *Manager) set(action string, on bool) error {
 		p.GuardMuted = !on
 	case "automatic":
 		p.ManualOnly = !on
+		if !on {
+			p.AutoInstall = false
+		}
+	case "autoInstall":
+		p.AutoInstall = on
+		if on {
+			p.ManualOnly = false
+		}
 	case "dismiss":
 		p.Dismissed = m.update.Latest
 		m.update.Offered = false
-		if m.update.Installed != "" {
-			p.Dismissed = Version
-		}
+
 	default:
 		return errors.New("Неизвестный параметр")
 	}
@@ -228,6 +236,7 @@ func readRelease() (Release, error) {
 	fail := errors.New("GitHub недоступен. Проверь интернет и повтори позже.")
 	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequest("GET", latest, nil)
+	req.Header.Set("Cache-Control", "no-cache")
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "Pulse-Release-Check")
 	res, e := client.Do(req)
@@ -261,6 +270,8 @@ func (m *Manager) check() {
 		return
 	}
 	m.update.Checking = true
+	m.update.URL = ""
+	m.update.Latest = ""
 	m.update.Problem = ""
 	m.mu.Unlock()
 	t, u, e := m.get()
@@ -276,6 +287,20 @@ func (m *Manager) check() {
 	m.update.URL = ""
 	if newer(t, Version) && (m.target.Version == "" || newer(t, m.target.Version)) {
 		m.update.URL = u
+		m.update.Result = ""
+	} else {
+		m.update.Offered = false
+	}
+}
+
+// Never auto-install from a temporary second copy or while a scan is in progress.
+func (m *Manager) tryAutomatic() {
+	m.mu.Lock()
+	u, p := m.update, m.prefs
+	eligible := p.AutoInstall && !p.ManualOnly && u.Installed == "" && u.URL != "" && u.Latest != p.Dismissed && u.Problem == "" && u.Phase == "" && !u.Checking && !m.closing
+	m.mu.Unlock()
+	if eligible && m.Idle != nil && m.Idle() {
+		_ = m.beginInstall(true)
 	}
 }
 
@@ -333,7 +358,7 @@ func (m *Manager) Handle(w http.ResponseWriter, r *http.Request) {
 				e = errors.New("Выбери значение")
 			} else {
 				e = m.set(q.Action, *q.On)
-				if e == nil && q.Action == "automatic" && *q.On {
+				if e == nil && (q.Action == "automatic" || q.Action == "autoInstall") && *q.On {
 					go m.check()
 				}
 			}

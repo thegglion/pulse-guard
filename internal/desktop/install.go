@@ -185,18 +185,19 @@ func (m *Manager) prepare(ctx context.Context, version string) (*change, error) 
 	return t, nil
 }
 
-func (m *Manager) install() error {
+func (m *Manager) install() error { return m.beginInstall(false) }
+func (m *Manager) beginInstall(auto bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closing || m.quit == nil || m.update.Phase != "" || m.update.Checking {
 		return errors.New("Дождись завершения текущей операции")
 	}
 	v := m.update.Latest
-	if m.update.Installed != "" {
-		if !newer("v"+v, Version) {
-			v = Version
-		}
-	} else if m.update.URL == "" || !newer("v"+v, Version) {
+	if auto && (!m.prefs.AutoInstall || m.prefs.ManualOnly || m.prefs.Dismissed == v || m.update.Installed != "" || m.update.Problem != "") {
+		return errors.New("Автоустановка отменена")
+	}
+	replaceCopy := !auto && m.update.Installed != "" && v == Version && newer("v"+v, m.target.Version)
+	if !replaceCopy && (m.update.URL == "" || !newer("v"+v, Version) || m.target.Version != "" && !newer("v"+v, m.target.Version)) {
 		return errors.New("Сначала проверь обновления")
 	}
 	m.update.Result = ""
@@ -214,6 +215,9 @@ func (m *Manager) install() error {
 		m.cancel = nil
 		if e != nil {
 			m.update.Phase = ""
+			m.update.URL = ""
+			m.update.Latest = ""
+			m.update.Offered = false
 			m.update.Problem = e.Error()
 			m.mu.Unlock()
 			return

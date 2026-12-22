@@ -285,6 +285,9 @@ func handler(host, key string, quit func()) http.Handler {
 			io.WriteString(w, "pulse")
 			return
 		}
+		if r.Method == "POST" && nativeCommand(w, r.URL.Path) {
+			return
+		}
 		if r.URL.Path == "/shield" {
 			shield.App.Handle(w, r)
 			return
@@ -319,6 +322,8 @@ func handler(host, key string, quit func()) http.Handler {
 		w.Write(data)
 	})
 }
+func init() { runtime.LockOSThread() }
+
 func main() {
 	if desktop.VersionCommand() {
 		return

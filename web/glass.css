@@ -1,5 +1,5 @@
 :root{color-scheme:dark;--ink:#f7f8ff;--sub:#c0c6e0;--line:#fcfcff1f;--sea:#79ffe1;--bg:#11142a;--nav:#191837ab;--rail:212px;--shine:#b09fff;--frost:blur(32px) saturate(128%)}
-body{background:linear-gradient(180deg,#0d0a1a2e,#090d2285),url(aurora.svg) center top / cover fixed,var(--bg);background-attachment:fixed;min-height:100vh;letter-spacing:.015px}
+body{background:linear-gradient(180deg,#0d0a1a2e,#090d2285),radial-gradient(ellipse at 75% -18%,#195683,transparent 58%),radial-gradient(ellipse at 18% 0%,#422275,transparent 43%),var(--bg);background-attachment:fixed;min-height:100vh;letter-spacing:.015px}
 :focus-visible{outline-color:#61fadb!important}*{scrollbar-color:#949bdc50 transparent;scrollbar-width:thin}::selection{background:#755fcb;color:white}
 aside{background:linear-gradient(156deg,#22224492,#11132ad4 52%,#12152ac9);backdrop-filter:var(--frost);box-shadow:1px 0 #ffffff17,8px 0 42px #05081912;padding:25px 13px 20px}
 .brand{font-size:27px;font-weight:660;letter-spacing:-.7px;gap:12px;margin:0 6px 40px}

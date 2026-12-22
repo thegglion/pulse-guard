@@ -107,6 +107,13 @@ func (m *Manager) connection() Connection {
 	if e == nil {
 		var c Connection
 		c, e = inspectConfig(b, m.exe)
+		if e == conflict && m.target.Path != "" && !sameExe(m.exe, m.target.Path) {
+			if saved, err := inspectConfig(b, m.target.Path); err == nil && saved.Connected {
+				saved.Managed = false
+				saved.Message = "Codex подключён к основной установке Pulse. Сейчас открыта другая копия."
+				return saved
+			}
+		}
 		if e == nil {
 			return c
 		}

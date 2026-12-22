@@ -32,6 +32,8 @@ window.PulseSettings=(()=>{
  <div class="pgBtns"><button type="button" class="primary" id="pgConnect" disabled>Подключить Codex</button><button type="button" id="pgRemove" hidden>Отключить</button></div></div>
  <div class="pgCard"><div class="pgTitle"><h2>Обновления</h2><span class="pgChip" id="pgVer">Pulse</span></div>
  ${opt('pgAuto','Проверять автоматически')}
+ ${opt('pgApply','Устанавливать в простое')}
+ <small>Через 5 минут без ввода Pulse сможет перезапуститься. Если простой не определяется, останется кнопка обновления.</small>
  <p id="pgResult" aria-live="polite">Проверка через GitHub каждые 30 минут</p>
  <div class="pgBtns"><button type="button" id="pgCheck">Проверить обновления</button><button type="button" class="primary" id="pgDownload" hidden>Обновить</button></div></div>
  ${win?`<div class="pgCard"><div class="pgTitle"><h2>Уведомления</h2></div>
@@ -48,14 +50,16 @@ window.PulseSettings=(()=>{
  const {Update:u,Prefs:p,Connection:c}=data
  PulseShield.motion(p.Still)
  const banner=by('pgBanner')
- const offered=!!(u.URL||u.Installed)
+ const offered=!!u.URL&&u.Latest!==data.Version
+ const replace=!offered&&!!u.Installed&&u.Latest===data.Version&&!u.Problem
+ const copy=u.Installed?'Запущена отдельная копия. Установлено '+u.From+'. ':''
  const version=u.URL?u.Latest:data.Version
- const installed=u.Installed?'Найдена установка Pulse '+u.From:'Доступна новая версия Pulse '+version
- const detail=u.Installed?'Обновить до '+version+' в папке прежней установки · '+u.Installed:'Pulse перезапустится с сохранением настроек.'
+ const installed='Доступна новая версия Pulse '+version
+ const detail=copy+(u.Installed?'После установки откроется основная копия.':'Pulse перезапустится с сохранением настроек.')
  const result=!!u.Result&&!u.Phase
- banner.hidden=!result&&!u.Phase&&(!offered||(!u.Offered&&(p.Dismissed===version||p.ManualOnly&&!u.Installed)))
+ banner.hidden=!result&&!u.Phase&&(!offered||(!u.Offered&&(p.Dismissed===version||p.ManualOnly)))
  by('pgNew').textContent=u.Phase||u.Result||u.Problem||installed
- by('pgHint').textContent=u.Phase?(!win&&u.Phase.startsWith('Перезапускаю')?'Откроется новая вкладка. Эту можно закрыть.':'Настройки сохранятся. Дождись перезапуска.'):result?'':detail
+ by('pgHint').textContent=u.Phase?('Настройки сохранятся. Дождись перезапуска.'):result?'':detail
  by('pgGet').hidden=!!u.Phase||result
  by('pgGet').disabled=locked||u.Checking
  by('pgLater').hidden=!!u.Phase
@@ -67,6 +71,7 @@ window.PulseSettings=(()=>{
  by('pgMotion').checked=!p.Still;by('pgMotion').disabled=locked
  by('pgAuto').checked=!p.ManualOnly
  by('pgAuto').disabled=locked
+ by('pgApply').checked=!!p.AutoInstall;by('pgApply').disabled=locked||p.ManualOnly||!!u.Installed
  if(win){
  by('pgNotify').checked=!p.Muted;by('pgNotify').disabled=locked
  by('pgGuard').checked=!p.GuardMuted;by('pgGuard').disabled=locked||p.Muted
@@ -82,16 +87,16 @@ window.PulseSettings=(()=>{
  const when=u.Checked?new Date(u.Checked*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''
  by('pgCheck').disabled=locked||u.Checking||!!u.Phase
  by('pgCheck').textContent=u.Checking?'Проверяем…':'Проверить обновления'
- by('pgResult').textContent=u.Phase?u.Phase:u.Checking?'Проверяем GitHub…':u.Problem||(u.Installed?detail:u.URL?'Доступна версия '+u.Latest:u.Checked?'Версия актуальна · '+when:p.ManualOnly?'Только по запросу':'Через GitHub каждые 30 минут')
- by('pgDownload').hidden=!offered||!!u.Phase
+ by('pgResult').textContent=u.Phase?u.Phase:u.Checking?'Проверяем GitHub…':copy+(u.Problem||(offered?'Доступна версия '+u.Latest:replace?'Можно заменить прежнюю установку.':u.Latest&&u.Latest!==data.Version?'Запущенная версия новее опубликованной '+u.Latest:u.Checked?'Версия актуальна · '+when:p.ManualOnly?'Только по запросу':'Через GitHub каждые 30 минут'))
+ by('pgDownload').hidden=(!offered&&!replace)||!!u.Phase
  by('pgDownload').disabled=locked||u.Checking
- by('pgDownload').textContent='Обновить до '+version
+ by('pgDownload').textContent=replace?'Заменить старую копию '+u.From:'Обновить до '+version
  }
  async function refresh(full){
  if(locked)return
  const id=++seq
  try{const d=await request('control'+(full?'':'?brief=1'));if(id===seq)display(d)}
- catch(e){if(latest?.Update.Phase&&!win){by('pgNew').textContent='Перезапуск Pulse';by('pgHint').textContent='После запуска откроется новая вкладка. Эту можно закрыть.';progressTimer=setTimeout(()=>refresh(false),2000)}else if(full)message(e.message,true)}
+ catch(e){if(latest?.Update.Phase&&!win){by('pgNew').textContent='Перезапуск Pulse';by('pgHint').textContent='Откроется окно новой версии.';progressTimer=setTimeout(()=>refresh(false),2000)}else if(full)message(e.message,true)}
  }
  async function submit(Action,On){
  if(locked)return
@@ -113,6 +118,7 @@ window.PulseSettings=(()=>{
  by('pgConnect').onclick=()=>{const c=latest?.Connection;if(!c?.Available)return refresh(true);submit(c.Connected?'test':'connect')}
  by('pgRemove').onclick=()=>submit('disconnect')
  by('pgMotion').onchange=e=>submit('motion',e.target.checked)
+ by('pgApply').onchange=e=>submit('autoInstall',e.target.checked)
  by('pgAuto').onchange=e=>submit('automatic',e.target.checked)
  if(win){
  by('pgNotify').onchange=e=>submit('sound',e.target.checked)

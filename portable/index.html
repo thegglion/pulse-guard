@@ -4,17 +4,29 @@
 *{box-sizing:border-box}body{margin:0;color:#f4f6ff;background:#111429;font:14px/1.5 system-ui,sans-serif;color-scheme:dark}main{max-width:980px;margin:auto;padding:24px}header,.row,.edit{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2{margin:0;font-size:19px;letter-spacing:-.03em}h1{font-size:26px}h1:before{content:"";display:inline-block;width:10px;height:10px;background:#64ecd6;border-radius:100%;margin-right:9px}h2{margin-bottom:12px}button{background:#292f4e;border:1px solid #44496a;border-radius:9px;font:inherit;color:inherit;padding:6px 12px;cursor:pointer}button:hover{border-color:#6bf7d1}button:disabled{opacity:.55;cursor:default}#pop{background:#75eddc;color:#122634;font-weight:650}#time{margin-right:auto}section{border:1px solid #333958;border-radius:16px;background:#1a1f39;padding:18px;min-width:0}small,p,summary,#time{color:#b4bfdd}summary{cursor:pointer;margin-top:12px}#layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;margin-top:14px;align-items:start}.row{padding:7px 0;border-top:1px solid #2c3150;overflow-wrap:anywhere;justify-content:space-between;font-variant-numeric:tabular-nums}.row span{flex:1;min-width:0}.edit button{padding:2px 8px}label, input{cursor:pointer;accent-color:#69ead3}#order{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}#order div{display:flex;gap:5px;align-items:center}#order label{overflow-wrap:anywhere}#notice{color:#ffc884}
 .meters{display:grid;gap:.32em;font-size:14px;font-variant-numeric:tabular-nums}.meter{display:flex;gap:.6em;align-items:center;line-height:1.55}.meter b{width:3.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}.meter strong{width:3em;text-align:right}.meter i{height:.27em;flex:1;background:#ffffff1a;border-radius:9px;overflow:hidden}.meter em{height:100%;display:block;background:currentColor;border-radius:inherit}.wide{display:flex;flex-wrap:wrap;column-gap:1.2em}.wide .meter{min-width:8em;flex:1}.plain .meter i{visibility:hidden}.mini{padding:9px;background:#171c32}.mini .meter{line-height:1.35}
 </style>
-<main><header><h1>Pulse</h1><span id="time">Подключение…</span><button id="pop">Виджет ↗</button><button id="stop">Завершить Pulse</button></header>
+<main><header><h1>Pulse</h1><span id="time">Подключение…</span><button id="pop">Виджет</button><button id="stop">Завершить Pulse</button></header>
 <section><div id="meters" class="meters"></div>
 <details id="widgetOptions"><summary>Настроить виджет</summary><div id="order" class="edit"></div><div class="edit">
 <label>Размер <input id="scale" type="range" min="75" max="175" step="5" value="100"></label>
 <label><input id="mint" type="checkbox"> Мята</label><label><input id="wide" type="checkbox"> В строку</label>
 <label><input id="plain" type="checkbox"> Без полос</label><button id="save">Сохранить</button></div></details><div role="status" id="notice"></div></section>
 <style>
+body:not(.mini){min-height:100vh;background:radial-gradient(ellipse at 85% -8%,#20628a,transparent 42%),radial-gradient(ellipse at 10% 0%,#48206f,transparent 38%),#101227;background-attachment:fixed}
+main{max-width:1180px;padding:24px 32px}
+header{margin-bottom:18px}h1{font-size:29px;font-weight:720}
+section{background:linear-gradient(115deg,#273452e8,#191c39ee);box-shadow:0 12px 35px #0e0a270f;border-color:#99b2dc44;border-radius:20px}
+body:not(.mini) #meters{grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:18px}
+body:not(.mini) #meters .meter{display:grid;grid-template-columns:1fr auto;gap:3px}
+body:not(.mini) #meters b{font-size:13px;width:auto;color:#c5ceec}
+body:not(.mini) #meters i{grid-row:2;grid-column:1/3}
+body:not(.mini) #meters strong{font-size:20px}
+body.mini main{padding:0}body.mini main>:not(section:first-of-type),body.mini main>section>:not(#meters){display:none!important}
+body.mini section{border:0;background:none;padding:0}
 #suite{margin-top:16px}
-#suite nav{display:flex;gap:6px;overflow:auto;padding-bottom:10px}
+#suite nav{display:flex;gap:4px;overflow:auto;padding:5px;margin-bottom:14px;background:#0b0d23a3;border:1px solid #aebffd33;border-radius:16px}
+#suite nav button{flex:auto;font-weight:600;min-height:38px}
 #suite nav button{white-space:nowrap;border:1px solid transparent;background:transparent;color:#b9c3e3}
-#suite nav [aria-selected=true]{background:#263453;color:#80efda;border-color:#457175}
+#suite nav [aria-selected=true]{background:linear-gradient(115deg,#62498e,#25728b);color:white;border-color:#85d2ed66}
 #suite input:not([type=checkbox]),#suite select{min-width:0;max-width:100%;padding:8px 10px;border-radius:8px;border:1px solid #455174;background:#11182f;font:inherit}
 #suite select,#suite input[type=text]{flex:1}
 #suite #actions{margin:12px 0}
@@ -74,8 +86,10 @@
 <div id="layout"><section><h2>Процессы · RAM</h2><div id="top"></div></section><section><h2>Занято на дисках</h2><div id="disks"></div><p>Прочерк означает, что показатель недоступен. Закрытие вкладки оставляет монитор в фоне. Для выхода нажмите «Завершить Pulse».</p></section></div></main>
 <script src="/settings.js"></script><script>
 const $=id=>document.getElementById(id)
+const mini=location.search==='?mini=1'
+if(mini)document.body.classList.add('mini')
 const key=location.hash.slice(1)||sessionStorage.pulse
-history.replaceState(null,'','/')
+history.replaceState(null,'',mini?'/?mini=1':'/')
 if(key)sessionStorage.pulse=key
 async function api(path,body){
  const res=await fetch('/'+path,{method:body?'POST':'GET',headers:{'X-Pulse':key},body:body&&JSON.stringify(body)})
@@ -88,7 +102,7 @@ function rows(id,list,empty='Нет данных'){
  $(id).replaceChildren(...list.map(([name,value])=>{let r=node('div');r.className='row';r.append(node('span',name),node('small',value));return r}))
  if(!list.length)$(id).textContent=empty
 }
-let meters=[],popup,settings={},ids='',timer,done=false
+let meters=[],settings={},ids='',timer,done=false
 function preferences(){
  let list=[...$('order').querySelectorAll('input')]
  return {Scale:+$('scale').value,Mint:$('mint').checked,Wide:$('wide').checked,Plain:$('plain').checked,Order:list.map(i=>i.value),Hidden:list.filter(i=>!i.checked).map(i=>i.value)}
@@ -96,9 +110,9 @@ function preferences(){
 function draw(){
  const cfg=preferences()
  const shown=cfg.Order.map(id=>meters.find(m=>m[0]===id)).filter(m=>m&&!cfg.Hidden.includes(m[0]))
- for(const box of [$('meters'),popup&&!popup.closed&&popup.document.getElementById('mini')].filter(Boolean)){
+ for(const box of [$('meters'),null].filter(Boolean)){
  box.className='meters'+(cfg.Wide?' wide':'')+(cfg.Plain?' plain':'')
- box.style.fontSize=(box.id==='mini'?13:16)*cfg.Scale/100+'px'
+ box.style.fontSize=(mini?13:16)*cfg.Scale/100+'px'
  box.replaceChildren(...shown.map(([id,label,value,color])=>{
  const row=node('div'),line=node('i'),bar=node('em')
  row.title=id;row.className='meter';bar.style.width=Math.max(0,value)+'%';line.append(bar)
@@ -126,35 +140,35 @@ function order(){
 }
 $('order').parentElement.oninput=draw
 $('save').onclick=async()=>{try{let cfg=preferences();if(cfg.Order.length===cfg.Hidden.length){$('notice').textContent='Оставь хотя бы один показатель';return}settings=await api('settings',cfg);$('notice').textContent='Сохранено'}catch{$('notice').textContent='Не удалось записать настройки'}}
-$('pop').onclick=async()=>{
- if(popup&&!popup.closed){popup.focus();return}
- let width=$('wide').checked?Math.min(900,meters.length*145):178,height=$('wide').checked?80:Math.round(22*meters.length*$('scale').value/100+20)
- try{if(window.documentPictureInPicture)popup=await window.documentPictureInPicture.requestWindow({width,height})}catch{}
- if(!popup||popup.closed)popup=window.open('','','popup,width='+width+',height='+height)
- if(!popup){$('notice').textContent='Разреши всплывающее окно для виджета';return}
- const d=popup.document;d.title='Pulse';d.head.append(document.querySelector('style').cloneNode(true))
- d.body.className='mini';d.body.replaceChildren(node('div'));d.body.firstChild.id='mini';draw()
-}
+$('pop').onclick=async()=>{try{await api('widget',{})}catch{$('notice').textContent='Не удалось открыть виджет'}}
+let shown=false
 const clock=t=>new Date(t*1000).toLocaleTimeString()
 async function poll(){
  try{
  const r=await api('status')
  if(done)return
  if(!r.At){timer=setTimeout(poll,900);return}
- $('time').textContent=r.Platform+' · '+clock(r.At)
+ $('time').textContent=(r.Platform==='darwin'?'macOS':'Linux')+' · '+clock(r.At)
  meters=(r.Disks||[]).map(d=>[d.Path,d.Name,100*d.Used/d.Total,'#b8afff'])
  meters.push(['RAM','RAM',r.Total?100*r.RAM/r.Total:-1,'#72f1d2'],['CPU','CPU',r.CPU,'#87d8ff'],['GPU','GPU',r.GPU,'#ffb688'])
+ if(mini){
+ const next=await api('settings')
+ if(JSON.stringify(next)!==JSON.stringify(settings)){settings=next;ids='';applyStyle()}
+ }
  order();draw()
+ if(!shown){await api(mini?'widget-ready':'panel-ready',{});shown=true}
+ if(mini){timer=setTimeout(poll,5000);return}
  rows('disks',(r.Disks||[]).map(d=>[d.Path,size(d.Used)+' из '+size(d.Total)]))
  rows('top',(r.Top||[]).map(p=>[p.Name+' · '+p.PID,size(p.RAM)]))
  rpt=r;syncPanel()
  $('idle').textContent=r.Idle<0?'Время простоя недоступно':'Без ввода · '+Math.floor(r.Idle/60)+' мин'
- }catch{$('time').textContent='Нет связи с Pulse';if(popup&&!popup.closed)popup.close()}
+ }catch{$('time').textContent='Нет связи с Pulse';}
  if(!done)timer=setTimeout(poll,5000)
 }
-$('stop').onclick=async()=>{try{await api('stop',{});done=true;clearTimeout(timer);if(popup&&!popup.closed)popup.close();sessionStorage.removeItem('pulse');document.querySelector('main').textContent='Pulse остановлен'}catch{$('notice').textContent='Не удалось подтвердить остановку'}}
+$('stop').onclick=async()=>{try{await api('stop',{});done=true;clearTimeout(timer);;sessionStorage.removeItem('pulse');document.querySelector('main').textContent='Pulse остановлен'}catch{$('notice').textContent='Не удалось подтвердить остановку'}}
+function applyStyle(){$('scale').value=settings.Scale||100;for(let id of ['mint','wide','plain'])$(id).checked=settings[id[0].toUpperCase()+id.slice(1)]}
 async function start(){
- try{settings=await api('settings');$('scale').value=settings.Scale||100;for(let id of ['mint','wide','plain'])$(id).checked=settings[id[0].toUpperCase()+id.slice(1)]}catch{}
+ try{settings=await api('settings');applyStyle()}catch{}
  poll()
 }
 let tab='guard',dash,files,rpt,ready=false,serial=0
@@ -298,6 +312,7 @@ $('savePrefs').onclick=async()=>{
 }
 for(let id of ['searchLog','away','critical','findProc'])$(id).oninput=()=>{if(dash)render()}
 
+if(!mini){
 PulseShield.start(api,false)
 PulseSettings.start(api,false)
 $('desktopOptions').innerHTML=PulseSettings.html()
@@ -305,5 +320,6 @@ PulseSettings.bind()
 $('widgetSlot').append($('widgetOptions'))
 $('widgetOptions').open=true
 $('manageCodex').onclick=()=>page('prefs')
+}
 start()
 </script></html>
