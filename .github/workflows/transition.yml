@@ -1,0 +1,23 @@
+name: Test the published 1.4.0 to 1.5.0 transition
+on:
+  push:
+    branches: [verify-transition]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26, ubuntu-24.04]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 xvfb xauth dbus-x11
+          xvfb-run -a dbus-run-session -- python3 tests/transition.py
+      - if: runner.os == 'macOS'
+        run: python3 tests/transition.py
