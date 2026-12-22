@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"pulse/internal/desktop"
+	"pulse/internal/shield"
 	"runtime"
 	"strconv"
 	"strings"
@@ -383,6 +384,13 @@ func run(flag string) error {
 	srv.Handler = handler(ln.Addr().String(), ep.Key, quit)
 	desktop.App.Start(baseDir, flag, quit)
 	loadJournal()
+	shield.App.Start(baseDir, home, nil, func() bool { return options().Paused }, func(i shield.Item) {
+		level := 0
+		if i.Level == 2 {
+			level = 2
+		}
+		record("extension", i.Browser+" · "+i.Profile+" · "+i.ID+" · "+i.Version+" · "+i.Reason, level)
+	})
 	go sample(home)
 	go guardLoop()
 	if flag == "--updated" || flag == "--updated-headless" {

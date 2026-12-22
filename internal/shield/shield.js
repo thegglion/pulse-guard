@@ -1,0 +1,211 @@
+;
+window.PulseShield=(()=>{
+ const $=id=>document.getElementById(id)
+ let api,root,win,scanTimer,idleTimer,last
+ const css=document.createElement('style')
+ css.textContent=`
+ body{isolation:isolate}
+ #pgSky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+ #pgSky:before,#pgSky:after{content:'';position:absolute;inset:-14% -28% 42%;background:radial-gradient(ellipse at 38% 30%,#974bff42,transparent 42%),radial-gradient(ellipse at 73% 10%,#24eaff41,transparent 40%);animation:pgDrift 18s ease-in-out infinite alternate}
+ #pgSky:after{inset:50% -25% -16%;background:radial-gradient(ellipse at 25% 80%,#306cff2b,transparent 42%),radial-gradient(ellipse at 77% 97%,#ec4d991e,transparent 34%);animation:pgDrift 24s -12s ease-in-out infinite alternate-reverse}
+ @keyframes pgDrift{from{transform:translate(-9%,-4%) rotate(-7deg);opacity:.5}to{transform:translate(12%,7%) rotate(9deg);opacity:1}}
+ @keyframes pgIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+ @keyframes pgBreath{50%{box-shadow:0 0 0 8px #61faca00,0 0 16px #68eaff33}}
+ @keyframes pgOrbit{to{transform:rotate(360deg)}}
+ @keyframes pgTrace{from{stroke-dashoffset:76}to{stroke-dashoffset:0}}
+ html:not(.pgStill) button:active:not(:disabled){transform:scale(.97)}
+ html:not(.pgStill) button{transition:background-color .18s,border-color .18s,box-shadow .18s,transform .15s}
+ .pgEnter,dialog[open],#toast.on,#pgBanner:not([hidden]),#webPulse details[open]>div{animation:pgIn .32s cubic-bezier(.16,.88,.26,1)}
+ #nav .on svg{stroke-dasharray:76;animation:pgTrace .48s ease-out}
+ .led{animation:pgBreath 3.8s ease-in-out infinite;box-shadow:0 0 0 1px #61faca40}
+ #webPulse{position:relative;overflow:hidden;border:1px solid #90def839;padding:20px 22px;background:linear-gradient(112deg,#18334dce,#25254ddd 62%,#31264bcc);border-radius:20px;margin:0 0 16px;font-size:14px;min-width:0;color:#eaf1ff}
+ #webPulse[hidden],#webPulse [hidden]{display:none!important}
+ #webPulse h2{color:#f4f9ff;letter-spacing:-.4px;margin:0;font-size:19px}
+ #webPulse small,#webPulse p{font-size:13px;line-height:1.55;color:#c2d1ed;margin:3px 0}
+ .wpTop,.wpActions,.wpSearch,.wpStats,.wpCell{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ .wpTop{gap:14px}
+ .wpGlyph{width:48px;height:48px;display:grid;place-items:center;position:relative;background:radial-gradient(#62f7d823,transparent);border-radius:50%;border:1px solid #63f4d848}
+ .wpGlyph:after{content:'';position:absolute;inset:-1px;border-radius:50%;border-top:2px solid #7dfce6;border-right:2px solid transparent;animation:pgOrbit 9s linear infinite}
+ .wpBusy .wpGlyph:after{animation-duration:1s}
+ .wpTop>button{margin-left:auto}
+ #webPulse button{cursor:pointer;border:1px solid #99b4e244;border-radius:11px;padding:8px 13px;background:#d2edff0a;font-family:inherit;font-size:13px;font-weight:600;line-height:1.35;color:#e1efff;min-height:36px}
+ #webPulse button.primary{background:#80eddc;color:#142942;border-color:#96f3e7}
+ #webPulse button:hover{border-color:#86f8e4;box-shadow:0 3px 18px #3cf9de16}
+ #webPulse button:disabled{opacity:.55;cursor:default}
+ #webPulse .wpStats{gap:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0;padding:14px 0;border-block:1px solid #ccdeff22}
+ .wpStats>div{border-right:1px solid #ccdeff22;padding:0 16px}
+ .wpStats>div:first-child{padding-left:0}.wpStats>div:last-child{border:0}
+ .wpStats b{font-size:22px;display:block;font-weight:620;letter-spacing:-.5px}
+ .wpActions{gap:8px}
+ #webPulse .wpActions button[aria-expanded=true]{background:#71ffdb15;color:#90ffea;border-color:#70edd966}
+ #webPulse .wpBox{margin-top:14px;border-radius:14px;background:#10152b73;padding:14px 16px;border:1px solid #bed3ff24}
+ #webPulse .wpBox>div+div,#webPulse li+li{margin-top:8px}
+ #webPulse .wpCell{border-bottom:1px solid #ccdeff17;align-items:start;gap:5px;padding:10px 0;overflow-wrap:anywhere;display:block}
+ #webPulse .wpCell:last-child{border:0}
+ #webPulse .wpCell small{display:block}
+ #webPulse :is(.wpHot,.wpHot p){color:#ffb6b2}
+ #webPulse :is(.wpWarn,.wpWarn p){color:#ffda90}
+ #webPulse :is(.wpCool,.wpCool p){color:#81fbe4}
+ #webPulse code{color:#b9dafb;font-size:12px;overflow-wrap:anywhere;user-select:all}
+ #webPulse .wpSearch{margin-top:12px;gap:8px}
+ #webPulse input{min-width:120px;flex:1;background:#0d1426a8;border:1px solid #b0cdf23b;border-radius:10px;color:#fff;padding:10px;font-size:14px}
+ #webPulse input::placeholder{color:#b3bada}
+ #webPulse details{margin-top:10px}
+ #webPulse summary{cursor:pointer;color:#afdefd}
+ #webPulse ul,#webPulse ol{padding-left:20px;margin:10px 0;color:#d4def2;font-size:13px}
+ #wpList{max-height:332px;overflow:auto;scrollbar-gutter:stable}
+ #wpURLResult{overflow-wrap:anywhere}
+ .pgPause #pgSky:before,.pgPause #pgSky:after,.pgPause .led,.pgPause .wpGlyph:after{animation-play-state:paused}
+ .pgStill #pgSky,.pgStill .wpGlyph:after{display:none}
+ .pgStill *,.pgStill *:before,.pgStill *:after{animation:none!important;transition:none!important}
+ @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}#pgSky{display:none}html:not(.pgStill) button:active:not(:disabled){transform:none}}
+ @media(max-width:740px){#webPulse{padding:16px}.wpTop>button{margin-left:0}#webPulse .wpStats{grid-template-columns:1fr 1fr;gap:12px}.wpStats>div{padding:0;border:0}}
+ `
+ document.head.append(css)
+ const panel=`
+ <div class="wpTop"><div class="wpGlyph"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#88ffec" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5.5V12q1 7 8.5 10 7.5-3 8.5-10V5.5Z"/><path d="m8 12 3 3 5-6"/></svg></div>
+ <div><h2>Защита браузера</h2><small id="wpTime" role="status">Проверяю расширения…</small></div>
+ <button type="button" class="primary" id="wpRun">Проверить сейчас</button></div>
+ <div class="wpStats">
+ <div><small>Проверено версий</small><b id="wpN">—</b></div>
+ <div><small>Опасные совпадения</small><b id="wpH">—</b></div>
+ <div><small>Требуют проверки</small><b id="wpR">—</b></div>
+ <div><small>Пропуски</small><b id="wpS">—</b></div></div>
+ <div class="wpActions"><button type="button" data-w="report" aria-expanded="false">Расширения</button><button type="button" data-w="sites" aria-expanded="false">Проверить ссылку</button><button type="button" data-w="block" aria-expanded="false">Фильтр сайтов</button><button type="button" data-w="help" aria-expanded="false">Что защищено</button></div>
+ <small style="display:block;margin-top:10px">Блокировка сайтов работает только с фильтром в браузере.</small>
+ <div id="wpProblem" role="alert" class="wpWarn"></div>
+ <div class="wpBox" id="wp-report" hidden><p>Файлы могут остаться от прошлых версий и отключённых дополнений. Разрешения показывают возможности расширения. Сверь ID и издателя в браузере.</p>
+ <div id="wpList"></div>
+ <p class="wpWarn" id="wpTip" hidden>Если найдено опасное совпадение, не подписывай операции. Отключи расширение в браузере и проверь кошелёк с доверенного устройства.</p></div>
+ <div class="wpBox" id="wp-sites" hidden><b>Проверка без открытия сайта</b><p>Проверяется только домен. Путь и параметры не сохраняются. Не вставляй ключи и фразы восстановления.</p>
+ <div class="wpSearch"><input id="wpURL" placeholder="Например, https://example.org" autocomplete="off" spellcheck="false" maxlength="4096" aria-label="Ссылка на сайт"><button type="button" id="wpTest" class="primary">Проверить</button></div>
+ <p id="wpURLResult" role="status"></p></div>
+ <div class="wpBox" id="wp-block" hidden><b>Блокировка фишинга Web3</b><p id="wpCount"></p>
+ <p>Для блокировки нужно подключить фильтр в каждом браузере. Pulse не видит, включён ли он. Фильтр работает без чтения страниц, кошелька и истории.</p>
+ <div class="wpSearch"><button class="primary" type="button" id="wpExport">Подготовить фильтр</button><button type="button" id="wpCopy" hidden>Скопировать путь</button></div>
+ <code id="wpPath"></code>
+ <ol><li>В Chrome открой <code>chrome://extensions</code>, в Edge — <code>edge://extensions</code>, в Brave — <code>brave://extensions</code>.</li>
+ <li>Если браузер допускает локальные расширения, включи режим разработчика, выбери «Загрузить распакованное расширение» и укажи подготовленную папку Pulse Web. Не загружай папки из посторонних источников.</li>
+ <li>Проверь, что Pulse Guard · Web включён без ошибок. Список статический. При смене даты базы замени фильтр в браузере.</li></ol>
+ <p>Для Firefox с uBlock Origin можно импортировать файл <code>domains.txt</code> из этой папки в «Мои фильтры» и применить изменения.</p></div>
+ <div class="wpBox" id="wp-help" hidden>
+ <div><b class="wpCool">Наблюдение в Pulse</b><p id="wpRules"></p><p>Guard замечает прямой запуск командных процессов браузером, изменения автозапуска, сетевую активность и нагрузку в простое. Короткие запуски между замерами могут быть пропущены.</p></div>
+ <div><b class="wpCool">Системная защита</b><p id="wpOS"></p></div>
+ <div><b class="wpWarn">Требует подключения</b><p>Браузерный фильтр блокирует запросы к доменам из снимка MetaMask. Новый фишинг или вредоносный код на другом сайте может пройти.</p></div>
+ <div><b class="wpWarn">Вне контроля Pulse</b><p>Guard не проверяет подписи, Permit / Permit2, approve и права NFT внутри кошелька, не отменяет переводы и не гарантирует защиту от уязвимостей браузера. Обновляй браузер, сверяй сеть, адрес получателя, лимит и получателя разрешения. Никогда не вводи фразу восстановления на сайте.</p></div>
+ </div>`
+ function enter(el){
+ if(!el)return
+ el.classList.remove('pgEnter')
+ requestAnimationFrame(()=>el.classList.add('pgEnter'))
+ }
+ function select(id){
+ for(const b of root.querySelectorAll('[data-w]')){
+ const open=b.dataset.w===id
+ b.setAttribute('aria-expanded',String(open))
+ const box=$('wp-'+b.dataset.w)
+ box.hidden=!open
+ if(open)enter(box)
+ }
+ if(id==='sites')$('wpURL').focus()
+ }
+ function paint(r){
+ root.classList.toggle('wpBusy',r.Running)
+ $('wpRun').disabled=r.Running||r.Paused
+ $('wpTime').textContent=(r.Paused?'Проверки на паузе':r.Running?'Проверяю расширения…':r.At?'Проверено в '+new Date(r.At*1000).toLocaleTimeString('ru-RU'):'Ожидание проверки')+' · Профилей с расширениями: '+r.Profiles
+ for(const [id,n] of Object.entries({wpN:r.Checked,wpH:r.High,wpR:r.Review,wpS:r.Skipped})){
+ const el=$(id);el.textContent=r.At?n:'—';el.className=n&&r.At?(id==='wpH'?'wpHot':id==='wpN'?'wpCool':'wpWarn'):''
+ }
+ $('wpCount').textContent=r.Domains.toLocaleString('ru-RU')+' доменов и их поддомены · база MetaMask от 22.12.2026.'
+ $('wpRules').textContent='Каждые 5 минут проверяются манифесты в стандартных профилях Chromium и Firefox. В базе Socket '+r.IDs+' ID и '+r.Hashes+' хешей XPI, включая связанные расширения. Отдельно проверяются Trust Wallet 2.68, подозрительные названия и сочетания разрешений.'
+ $('wpTip').hidden=!r.High
+ if(last!==r.At){
+ const list=$('wpList');list.replaceChildren()
+ for(const i of r.Items||[]){
+ const row=document.createElement('div')
+ row.className='wpCell '+(i.Level===2?'wpHot':i.Level?'wpWarn':'')
+ const b=document.createElement('b'),sub=document.createElement('small'),reason=document.createElement('p')
+ b.textContent=(i.Level===2?'Опасное совпадение · ':i.Level?'Проверь · ':'')+i.Name+' '+i.Version
+ sub.textContent=[i.Browser,i.Profile,i.ID].join(' · ')
+ reason.textContent=i.Reason
+ row.append(b,sub);if(i.Reason)row.append(reason)
+ list.append(row)
+ }
+ if(!list.childElementCount)list.textContent='Доступных версий расширений пока нет.'
+ if(r.High&&!root.querySelector('[aria-expanded=true]'))select('report')
+ last=r.At
+ }
+ clearTimeout(scanTimer)
+ scanTimer=setTimeout(()=>{if(!root.hidden&&!document.hidden)refresh()},r.Running?950:20000)
+ }
+ async function refresh(scan=false){
+ try{paint(await api('shield',scan?{Action:'scan'}:undefined));$('wpProblem').textContent=''}
+ catch(e){$('wpRun').disabled=false;$('wpProblem').textContent='Проверка расширений недоступна. Повтори попытку.'}
+ }
+ async function check(){
+ const out=$('wpURLResult')
+ const raw=$('wpURL').value.trim()
+ out.className='wpWarn'
+ try{
+ const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw)
+ if(!/^https?:$/.test(u.protocol)||!u.hostname.includes('.')||/^[a-z]+:\/\//i.test(raw)&&!/^https?:/i.test(raw))throw Error()
+ const host=u.hostname.toLowerCase().replace(/\.$/,'')
+ const d=await api('shield',{Action:'domain',Host:host})
+ if(raw!==$('wpURL').value.trim())return
+ if(d.Matched){out.className='wpHot';out.textContent='Не открывай ссылку. Домен в списке фишинга · '+d.Matched;return}
+ const issues=[]
+ if(u.username||u.password)issues.push('скрытый адрес после @')
+ if(host.includes('xn--'))issues.push('международное имя, проверь похожие символы')
+ if(u.protocol==='http:')issues.push('соединение без HTTPS')
+ const brands={metamask:'metamask.io',phantom:'phantom.com',rabby:'rabby.io',trustwallet:'trustwallet.com',trezor:'trezor.io',ledger:'ledger.com'}
+ for(const [name,site] of Object.entries(brands)){
+ if(host.replaceAll('-','').includes(name)&&host!==site&&!host.endsWith('.'+site))issues.push('похож на '+site+', но домен другой')
+ }
+ if(!issues.length)out.className=''
+ out.textContent=host+' · '+(issues.length?issues.join(' · '):'совпадений в снимке нет. Это не гарантия безопасности.')
+ }catch{out.textContent='Нужна корректная ссылка HTTP или HTTPS либо доменное имя.'}
+ }
+ function show(visible){
+ root.hidden=!visible
+ if(visible){enter(root);refresh()}else clearTimeout(scanTimer)
+ }
+ function motion(still){document.documentElement.classList.toggle('pgStill',still)}
+ function start(request,windows){
+ api=request;win=windows
+ const sky=document.createElement('div')
+ sky.id='pgSky';sky.setAttribute('aria-hidden','true');document.body.prepend(sky)
+ root=document.createElement('section')
+ root.id='webPulse';root.innerHTML=panel
+ if(win)$('body').before(root)
+ else $('guard').prepend(root)
+ $('wpOS').textContent=win?'Windows · контроль смены владельца буфера без чтения текста, сверка кода кошельков, AMSI и интеграция с Defender. Состояние и пропуски показаны ниже.':'macOS и Linux · контроль изменений кода Chromium. Проверки ClamAV требуют установленного движка и баз. Наличие датчика простоя зависит от системы.'
+ for(const b of root.querySelectorAll('[data-w]'))b.onclick=()=>select(b.getAttribute('aria-expanded')==='true'?'':b.dataset.w)
+ $('wpRun').onclick=()=>{$('wpRun').disabled=true;refresh(true)}
+ $('wpTest').onclick=check
+ $('wpURL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check()}}
+ $('wpURL').oninput=()=>{$('wpURLResult').textContent=''}
+ $('wpURL').addEventListener('paste',()=>{setTimeout(()=>{if($('wpURL').value.trim())check()},0)})
+ $('wpExport').onclick=async()=>{
+ const b=$('wpExport');b.disabled=true
+ try{
+ const data=await api('shield',{Action:'export'})
+ $('wpPath').textContent=data.Path
+ $('wpCopy').hidden=false
+ b.textContent='Проверить файлы'
+ }catch(e){$('wpPath').textContent=e.message;$('wpCopy').hidden=true}
+ finally{b.disabled=false}
+ }
+ $('wpCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('wpPath').textContent);$('wpCopy').textContent='Путь скопирован'}catch{$('wpCopy').textContent='Выдели путь ниже'}
+ }
+ const awake=()=>{
+ document.documentElement.classList.toggle('pgPause',document.hidden)
+ clearTimeout(idleTimer)
+ idleTimer=setTimeout(()=>document.documentElement.classList.add('pgPause'),45000)
+ }
+ for(const evt of ['pointerdown','keydown','wheel'])document.addEventListener(evt,awake,{passive:true})
+ document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden&&!root.hidden)refresh()})
+ awake();show(!win)
+ }
+ return {start,show,motion,enter}
+})()

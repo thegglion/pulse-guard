@@ -120,6 +120,9 @@ func processes() []Process {
 			if s, ok := strings.CutPrefix(line, "Name:"); ok {
 				proc.Name = strings.TrimSpace(s)
 			}
+			if s, ok := strings.CutPrefix(line, "PPid:"); ok {
+				proc.parent = int(number(strings.TrimSpace(s)))
+			}
 			if s, ok := strings.CutPrefix(line, "VmRSS:"); ok {
 				v := strings.Fields(s)
 				if len(v) > 0 {

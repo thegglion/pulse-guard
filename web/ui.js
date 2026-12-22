@@ -89,6 +89,7 @@ function navigate(next){
  if(next==='review'){auditPage='safe';reviewScope='all';resetMarkFilters()}
  page=next;filter='';threshold=0;mode=({clean:'large',folder:'all',proc:'all',chat:'large',disk:'all',plug:'servers',log:'all'})[page]||''
  $('#modal').close();window.scrollTo(0,0);renderNav()
+ PulseShield.show(page==='defense');PulseShield.enter($('#body'))
  let controls=''
  if(page==='plug')controls=btn('page','Настроить Codex','settings','settings')
  if(page==='proc')controls=tabs('sort',{RAM:'RAM',CPU:'CPU',ReadRate:'Чтение',WriteRate:'Запись'},ordering,'tog')
@@ -740,4 +741,4 @@ $('#modal').addEventListener('click',e=>{if(!moving&&e.target===$('#modal'))$('#
 $('#modal').addEventListener('close',()=>{if(page!=='clean'||browseState)selection.clear();shownItems=[];browseState=null;activeTicket='';render();poll()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
 $('#modal').addEventListener('cancel',e=>{if(moving)e.preventDefault()})
-PulseSettings.start(api,true);renderNav();poll();setInterval(()=>{if(!document.hidden)poll()},3000)
+PulseShield.start(api,true);PulseSettings.start(api,true);renderNav();poll();setInterval(()=>{if(!document.hidden)poll()},3000)

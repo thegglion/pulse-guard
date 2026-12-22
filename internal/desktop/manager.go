@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"pulse/internal/shield"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 	"time"
 )
 
-var Version = "1.3.1"
+var Version = "1.4.0"
 
 const repo = "https://github.com/thegglion/pulse-guard/releases/"
 const latest = "https://api.github.com/repos/thegglion/pulse-guard/releases/latest"
@@ -29,11 +30,12 @@ var script []byte
 func Script(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Write(script)
+	w.Write(shield.Script)
 }
 
 type Prefs struct {
-	Muted, GuardMuted, ManualOnly bool
-	Dismissed                     string
+	Muted, GuardMuted, ManualOnly, Still bool
+	Dismissed                            string
 }
 type Update struct {
 	Latest, URL, Problem, Phase, Installed, From, Result string
@@ -119,6 +121,8 @@ func (m *Manager) set(action string, on bool) error {
 	defer m.mu.Unlock()
 	p := m.prefs
 	switch action {
+	case "motion":
+		p.Still = !on
 	case "sound":
 		p.Muted = !on
 	case "guard":

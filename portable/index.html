@@ -180,6 +180,7 @@ function choices(id,items){
 }
 function page(id){
  tab=id
+ PulseShield.show(id==='guard');PulseShield.enter($(id))
  if(tab==='prefs')PulseSettings.refresh(true)
  for(const b of document.querySelectorAll('nav button')){
  b.setAttribute('aria-selected',b.dataset.page===id);$(b.dataset.page).hidden=b.dataset.page!==id
@@ -297,6 +298,7 @@ $('savePrefs').onclick=async()=>{
 }
 for(let id of ['searchLog','away','critical','findProc'])$(id).oninput=()=>{if(dash)render()}
 
+PulseShield.start(api,false)
 PulseSettings.start(api,false)
 $('desktopOptions').innerHTML=PulseSettings.html()
 PulseSettings.bind()

@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"pulse/internal/desktop"
+	"pulse/internal/shield"
 	"strings"
 	"syscall"
 	"time"
@@ -102,6 +103,9 @@ func (ep endpoint) handler(m *Monitor) http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		var data any
 		switch r.Method + " " + r.URL.Path {
+		case "GET /api/shield", "POST /api/shield":
+			shield.App.Handle(w, r)
+			return
 		case "GET /api/control", "POST /api/control":
 			desktop.App.Handle(w, r)
 			return
@@ -392,6 +396,18 @@ func launch(dir, home, flag string) error {
 	desktop.App.Start(dir, flag, systray.Quit)
 	m := newMonitor(dir, home)
 	m.defense.start(dir)
+	shield.App.Start(dir, home, personal.BrowserRoots, func() bool { return false }, func(i shield.Item) {
+		d := &m.defense
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		level := 0
+		title := "Проверь права расширения"
+		if i.Level == 2 {
+			level = 2
+			title = "Опасное совпадение в расширении"
+		}
+		d.add(time.Now().Unix(), level, "extension", title, i.Browser+" · "+i.Profile+" · "+i.ID+" · "+i.Version+". "+i.Reason, nil)
+	})
 	m.coverage.init(dir, &m.defense)
 	m.volumes.coverage = &m.coverage
 	go m.coverage.launchLoop()

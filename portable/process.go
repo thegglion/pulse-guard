@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"pulse/internal/shield"
 	"runtime"
 	"sort"
 	"strconv"
@@ -167,6 +168,9 @@ func sample(home string) {
 			}
 			if !o.Paused && step > 0 && added < 24 {
 				if !same {
+					if parent, ok := last[p.parent]; ok && shield.BrowserChild(parent.Name, p.Name) {
+						record("browser", "Браузер запустил командный процесс · "+parent.Name+" → "+p.Name, 1)
+					}
 					launchRisk(*p, away)
 				}
 				if !same && (away || p.Group != "") {

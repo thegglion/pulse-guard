@@ -36,7 +36,7 @@ window.PulseSettings=(()=>{
  <div class="pgBtns"><button type="button" id="pgCheck">Проверить обновления</button><button type="button" class="primary" id="pgDownload" hidden>Обновить</button></div></div>
  ${win?`<div class="pgCard"><div class="pgTitle"><h2>Уведомления</h2></div>
  ${opt('pgNotify','Уведомления Pulse в Windows')}${opt('pgGuard','Предупреждения Pulse Guard')}
- <small>При отключении события останутся в журнале Pulse.</small></div>`:''}</div>`
+ <small>При отключении события останутся в журнале Pulse.</small></div>`:''}</div><div class="pgCards">${opt('pgMotion','Анимации фона и действий')}</div>`
  }
  function message(text,error=false){
  const el=by('pgMsg');if(!el)return
@@ -46,6 +46,7 @@ window.PulseSettings=(()=>{
  if(!data.Connection&&latest?.Connection)data.Connection=latest.Connection
  latest=data
  const {Update:u,Prefs:p,Connection:c}=data
+ PulseShield.motion(p.Still)
  const banner=by('pgBanner')
  const offered=!!(u.URL||u.Installed)
  const version=u.URL?u.Latest:data.Version
@@ -63,6 +64,7 @@ window.PulseSettings=(()=>{
  if(u.Phase)progressTimer=setTimeout(()=>refresh(false),450)
  if(!by('pgCards'))return
  by('pgVer').textContent='v'+data.Version
+ by('pgMotion').checked=!p.Still;by('pgMotion').disabled=locked
  by('pgAuto').checked=!p.ManualOnly
  by('pgAuto').disabled=locked
  if(win){
@@ -110,6 +112,7 @@ window.PulseSettings=(()=>{
  function bind(){
  by('pgConnect').onclick=()=>{const c=latest?.Connection;if(!c?.Available)return refresh(true);submit(c.Connected?'test':'connect')}
  by('pgRemove').onclick=()=>submit('disconnect')
+ by('pgMotion').onchange=e=>submit('motion',e.target.checked)
  by('pgAuto').onchange=e=>submit('automatic',e.target.checked)
  if(win){
  by('pgNotify').onchange=e=>submit('sound',e.target.checked)

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"pulse/internal/shield"
 	"slices"
 	"strings"
 	"sync"
@@ -330,6 +331,9 @@ func (d *defense) observe(procs []Proc, raw map[int]RawProc, at, idle int64) {
 		if b == nil {
 			b = &behavior{name: p.Name, pid: p.PID, parent: p.Parent, path: r.Exe, started: at, bornAway: away && !reset}
 			d.tracks[id] = b
+			if parent, ok := raw[p.Parent]; ok && parent.Born <= r.Born && shield.BrowserChild(parent.Name, p.Name) {
+				d.add(at, 1, "browser", "Браузер запустил командный процесс", parent.Name+" → "+p.Name+". Проверь, ожидал ли ты этот запуск. Возможна работа внешнего приложения.", b)
+			}
 			if d.coverage != nil && b.path != "" && p.Kind != "self" {
 				select {
 				case d.coverage.launches <- *b:

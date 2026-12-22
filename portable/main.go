@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"pulse/internal/desktop"
+	"pulse/internal/shield"
 	"runtime"
 	"sort"
 	"strconv"
@@ -35,6 +36,7 @@ type Disk struct {
 	Used, Total uint64
 }
 type Process struct {
+	parent            int
 	PID               int
 	Name              string
 	exe               string
@@ -281,6 +283,10 @@ func handler(host, key string, quit func()) http.Handler {
 		}
 		if r.Method == "GET" && r.URL.Path == "/ping" {
 			io.WriteString(w, "pulse")
+			return
+		}
+		if r.URL.Path == "/shield" {
+			shield.App.Handle(w, r)
 			return
 		}
 		if r.URL.Path == "/control" {
