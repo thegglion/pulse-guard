@@ -72,7 +72,7 @@ jobs:
             if [ "$(go env GOARCH)" = arm64 ]; then other=amd64; fi
             GOARCH=$other CC=clang go build -trimpath -buildvcs=false -ldflags "-s -w" -o Pulse-other ./portable
             lipo -create Pulse Pulse-other -output Pulse.app/Contents/MacOS/Pulse
-            lipo -verify_arch arm64 x86_64 Pulse.app/Contents/MacOS/Pulse
+            lipo Pulse.app/Contents/MacOS/Pulse -verify_arch arm64 x86_64
             otool -arch arm64 -L Pulse.app/Contents/MacOS/Pulse | grep WebKit.framework
             codesign --force --sign - Pulse.app
             codesign --verify --all-architectures --strict Pulse.app

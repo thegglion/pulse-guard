@@ -25,7 +25,7 @@ def wait_for(signal):
 
 with tempfile.TemporaryDirectory(prefix='pulse-native-') as name:
     root = Path(name).resolve()
-    env = dict(os.environ, HOME=name, XDG_CONFIG_HOME=str(root/'config'),
+    env = dict(os.environ, HOME=name, MESA_SHADER_CACHE_DISABLE='true', XDG_CONFIG_HOME=str(root/'config'),
                CODEX_HOME=str(root/'.codex'), PULSE_TEST_DIR=name, BROWSER='/usr/bin/false')
     profile = (root/'Library/Application Support' if mac else root/'config')/'pulse-guard'
     profile.mkdir(parents=True, mode=0o700)
@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory(prefix='pulse-native-') as name:
             sp.run([str(binary), '--stop'], env=env, timeout=10, check=True)
             assert proc.wait(timeout=15) == 0
             print('Native window, second activation, widget and shutdown passed.')
+            time.sleep(1)  # Let WebKit subprocesses release the test profile.
         finally:
             if proc.poll() is None:
                 proc.terminate()
