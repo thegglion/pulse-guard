@@ -48,7 +48,7 @@ function updateMonitoring(m){
  if(banner.firstElementChild.textContent!==message)banner.firstElementChild.textContent=message
 
  const form=$('#monitorSettings')
- if(!form||!$('#modal').open||!m?.Settings)return
+ if(!form||!m?.Settings)return
  const share=m.Share||{}
  $('#reserveStats').innerHTML=headroomCards(m)
  $('#reserveTime').textContent=stamp(d?.At)
@@ -77,10 +77,10 @@ function monitoringSwitch(name,title,checked){
 
 function showMonitoring(){
  const m=L?.Monitoring
- if(m?.StartPending)return toast('Windows проверяет автозапуск. Подождите несколько секунд.')
+ if(m?.StartPending){$('#body').innerHTML='<div class="blank">Windows проверяет автозапуск…</div>';return}
  if(!m?.Settings)return toast('Дождитесь загрузки показателей')
  const s=m.Settings
- modal('Виджет и оповещения',`<form id="monitorSettings" autocomplete="off">
+ $('#body').innerHTML=PulseSettings.html()+`<section class="panel pgMonitor"><h2>Виджет и мониторинг</h2><form id="monitorSettings" autocomplete="off">
  <details><summary>Свободное место и прогноз</summary><section class="reserveBox">
   <div class="between"><strong>Свободно сейчас</strong><small id="reserveTime"></small></div>
   <div id="reserveStats"></div>
@@ -91,8 +91,8 @@ function showMonitoring(){
   ${monitoringSwitch('Visible','Виджет на рабочем столе',s.Visible)}
   ${monitoringSwitch('StartOnLogin','Запускать Pulse при входе в Windows',m.StartOnLogin)}
  </div>
- ${styleEditor(m)}<details><summary>Пороги и автоматические метки</summary><section class="alertPrefs">
-  ${monitoringSwitch('Alerts','Уведомления о нехватке места и RAM',s.Alerts)}
+ ${styleEditor(m)}<details><summary>Пороги, метки и лицензии</summary><section class="alertPrefs">
+  ${monitoringSwitch('Alerts','Предупреждения о дисках и RAM',s.Alerts)}
   <small>Предупреждать, когда свободный объём опустится до порога. Прогноз для каждого диска учитывает до пяти последних минут.</small>
   <div class="limitControls">${diskThresholds(m).map(([name,label,min,max,step,value])=>`<label>${label}
    <span><input type="number" name="${name}" aria-label="${label}, порог в ГиБ" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${attr(value)}" required><i>ГиБ</i></span>
@@ -112,12 +112,14 @@ function showMonitoring(){
   <div id="monitoringError" class="note" role="alert" hidden></div>
   <div class="between wrap">
    <button type="button" class="link" data-act="allMarks">${icon('tag')}Все метки</button>
-   <div class="row"><button type="button" data-act="close" class="btn">Отмена</button>
-   <button type="submit" class="btn main">Сохранить</button></div>
+   <div class="row"><button type="button" class="btn" id="pgReset">Сбросить изменения</button>
+   <button type="submit" class="btn main">Сохранить настройки мониторинга</button></div>
   </div>
  </div>
- </form>`)
+ </form></section>`
+ PulseSettings.bind()
  const form=$('#monitorSettings')
+ $('#pgReset').onclick=showMonitoring
  form.addEventListener('submit',saveMonitoring)
  form.oninput=()=>paintPreview(L.Monitoring.Data)
  form.querySelector('#notices').ontoggle=async e=>{
@@ -154,13 +156,12 @@ async function saveMonitoring(e){
   monitoringRevision++
   L.Monitoring=fresh
   updateMonitoring(fresh)
-  if(form.isConnected&&$('#modal').open){
+  if(form.isConnected){
    if(fresh.StartOnLogin!==data.StartOnLogin)throw Error(fresh.StartError||'Не удалось изменить автозапуск Pulse')
-   $('#modal').close()
    toast('Настройки мониторинга сохранены')
   }
  }catch(err){
-  if(form.isConnected&&$('#modal').open){error.textContent=err.message;error.hidden=false}
+  if(form.isConnected){error.textContent=err.message;error.hidden=false}
   else toast(err.message)
  }finally{save.disabled=false}
 }

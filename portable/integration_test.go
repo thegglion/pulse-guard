@@ -100,6 +100,15 @@ func TestPackagedMCP(t *testing.T) {
 	if !ok {
 		t.Fatal("missing server")
 	}
+	for _, action := range []string{"connect", "test", "disconnect"} {
+		b, e := ep.call("control", []byte(`{"Action":"`+action+`"}`))
+		var v struct {
+			Connection struct{ Connected, Managed bool }
+		}
+		if e != nil || json.Unmarshal(b, &v) != nil || v.Connection.Connected != (action != "disconnect") || v.Connection.Managed != v.Connection.Connected {
+			t.Fatal("settings", action, e, string(b))
+		}
+	}
 	b, e := ep.call("dashboard", nil)
 	if e != nil || !strings.Contains(string(b), "--mcp") {
 		t.Fatal("dashboard")

@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"pulse/internal/desktop"
 	"runtime"
 	"sort"
 	"strconv"
@@ -256,9 +257,13 @@ func handler(host, key string, quit func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		if r.Host != host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "Forbidden", 403)
+			return
+		}
+		if r.URL.Path == "/settings.js" && r.Method == "GET" {
+			desktop.Script(w)
 			return
 		}
 		if r.URL.Path == "/" && r.Method == "GET" {
@@ -276,6 +281,10 @@ func handler(host, key string, quit func()) http.Handler {
 		}
 		if r.Method == "GET" && r.URL.Path == "/ping" {
 			io.WriteString(w, "pulse")
+			return
+		}
+		if r.URL.Path == "/control" {
+			desktop.App.Handle(w, r)
 			return
 		}
 		if extra(w, r) {

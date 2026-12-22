@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"pulse/internal/desktop"
 	"runtime"
 	"strconv"
 	"strings"
@@ -374,6 +375,7 @@ func run(flag string) error {
 	defer os.Remove(filepath.Join(baseDir, "instance.json"))
 	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	srv.Handler = handler(ln.Addr().String(), ep.Key, func() { stopAV(); cancelScan(); srv.Close() })
+	desktop.App.Start(baseDir)
 	loadJournal()
 	go sample(home)
 	go guardLoop()

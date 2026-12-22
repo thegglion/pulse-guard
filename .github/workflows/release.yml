@@ -52,14 +52,14 @@ jobs:
         shell: bash
         run: |
           set -eu
-          go test -count=1 ./portable
+          go test -count=1 ./portable ./internal/desktop
           go vet ./portable
           go build -trimpath -buildvcs=false -ldflags "-s -w" -o Pulse ./portable
           ./Pulse --check
           if [ "$RUNNER_OS" = macOS ]; then
             mkdir -p Pulse.app/Contents/MacOS Pulse.app/Contents/Resources
             cp portable/Info.plist Pulse.app/Contents/
-            cp licenses/go.txt Pulse.app/Contents/Resources/
+            cp licenses/go.txt licenses/go-toml.txt Pulse.app/Contents/Resources/
             mv Pulse Pulse.app/Contents/MacOS/
             codesign --force --sign - Pulse.app
             codesign --verify --strict Pulse.app
@@ -68,7 +68,7 @@ jobs:
             ditto -c -k --keepParent Pulse.app "dist/Pulse-$PLATFORM.zip"
           else
             PULSE_BINARY="$PWD/Pulse" go test -count=1 -run '^TestPackagedMCP$' -v ./portable
-            tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt
+            tar czf "dist/Pulse-$PLATFORM.tar.gz" Pulse licenses/go.txt licenses/go-toml.txt
           fi
       - uses: actions/upload-artifact@v4
         with:

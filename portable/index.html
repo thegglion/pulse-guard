@@ -6,7 +6,7 @@
 </style>
 <main><header><h1>Pulse</h1><span id="time">Подключение…</span><button id="pop">Виджет ↗</button><button id="stop">Завершить Pulse</button></header>
 <section><div id="meters" class="meters"></div>
-<details><summary>Настроить виджет</summary><div id="order" class="edit"></div><div class="edit">
+<details id="widgetOptions"><summary>Настроить виджет</summary><div id="order" class="edit"></div><div class="edit">
 <label>Размер <input id="scale" type="range" min="75" max="175" step="5" value="100"></label>
 <label><input id="mint" type="checkbox"> Мята</label><label><input id="wide" type="checkbox"> В строку</label>
 <label><input id="plain" type="checkbox"> Без полос</label><button id="save">Сохранить</button></div></details><div role="status" id="notice"></div></section>
@@ -61,10 +61,10 @@
 <div id="labels" hidden><h2>Важность данных</h2><p>Метки доступны для существующих файлов и папок отслеживаемых проектов. Метки «Сохранить» и «Проверить» защищают объект от очистки в Pulse.</p>
 <div class="edit"><input id="markPath" type="text" placeholder="Путь к объекту" aria-label="Путь к объекту"><select id="level" aria-label="Важность"><option value="keep">Сохранить</option><option value="review">Проверить</option><option value="rebuildable">Восстановимая</option><option value="temporary">Временная</option></select></div>
 <div class="edit"><input id="reason" type="text" maxlength="200" placeholder="Основание" aria-label="Основание"><input id="restore" type="text" maxlength="250" placeholder="Как восстановить" aria-label="Способ восстановления"><button id="saveMark" class="key">Записать</button></div><div id="markList" class="feed"></div></div>
-<div id="codex" hidden><h2>Codex</h2><div id="sessions"></div><details><summary>Подключить Pulse через MCP</summary><p>Скопируйте блок в config.toml своего профиля Codex и перезапустите клиент. Если раздел pulse уже есть, обновите его. Путь должен оставаться постоянным.</p><pre id="toml"></pre><small>Пять сводок и mark_data. MCP не предоставляет доступ к переносу файлов в Корзину, изменению настроек и запуску произвольных команд.</small></details>
+<div id="codex" hidden><h2>Codex</h2><div id="sessions"></div><button id="manageCodex">Настроить подключение Codex</button><details><summary>Ручная настройка MCP</summary><p>Скопируйте блок в config.toml своего профиля Codex и перезапустите клиент. Если раздел pulse уже есть, обновите его. Путь должен оставаться постоянным.</p><pre id="toml"></pre><small>Пять сводок и mark_data. MCP не предоставляет доступ к переносу файлов в Корзину, изменению настроек и запуску произвольных команд.</small></details>
 <div class="edit"><h3>Папки проектов</h3><button id="refresh">Обновить</button></div><div id="projects" class="feed"></div><h3>Процессы</h3><div class="edit"><input type="text" id="findProc" aria-label="Поиск процессов" placeholder="Имя, PID, группа"></div><div id="processes" class="feed"></div></div>
-<div id="prefs" hidden><h2>Мониторинг</h2>
-<div class="edit"><label><input type="checkbox" id="login">Запускать при входе</label><label><input type="checkbox" id="notify">Уведомления системы</label><label><input type="checkbox" id="pause">Пауза проверок Guard</label></div>
+<div id="prefs" hidden><div id="desktopOptions"></div><div id="widgetSlot"></div><h2>Мониторинг</h2>
+<div class="edit"><label><input type="checkbox" id="login">Запускать при входе</label><label><input type="checkbox" id="notify">Уведомления Pulse</label><label><input type="checkbox" id="pause">Пауза проверок Guard</label></div>
 <div class="edit"><label><input type="checkbox" id="idleAV">Еженедельная проверка ClamAV в простое</label><label><input type="checkbox" id="autoMark">Метки новых крупных данных</label></div>
 <p>Полная проверка может занять несколько часов. Автоматический запуск требует питания от сети, низкой нагрузки и не менее пяти минут простоя. При возвращении проверка прерывается.</p>
 <h3>Предупреждать, если свободно меньше</h3>
@@ -72,7 +72,7 @@
 <p id="configDir"></p><h3>Добавленные папки</h3><div id="manual"></div></div>
 </section></div>
 <div id="layout"><section><h2>Процессы · RAM</h2><div id="top"></div></section><section><h2>Занято на дисках</h2><div id="disks"></div><p>Прочерк означает, что показатель недоступен. Закрытие вкладки оставляет монитор в фоне. Для выхода нажмите «Завершить Pulse».</p></section></div></main>
-<script>
+<script src="/settings.js"></script><script>
 const $=id=>document.getElementById(id)
 const key=location.hash.slice(1)||sessionStorage.pulse
 history.replaceState(null,'','/')
@@ -180,6 +180,7 @@ function choices(id,items){
 }
 function page(id){
  tab=id
+ if(tab==='prefs')PulseSettings.refresh(true)
  for(const b of document.querySelectorAll('nav button')){
  b.setAttribute('aria-selected',b.dataset.page===id);$(b.dataset.page).hidden=b.dataset.page!==id
  }
@@ -296,5 +297,11 @@ $('savePrefs').onclick=async()=>{
 }
 for(let id of ['searchLog','away','critical','findProc'])$(id).oninput=()=>{if(dash)render()}
 
+PulseSettings.start(api,false)
+$('desktopOptions').innerHTML=PulseSettings.html()
+PulseSettings.bind()
+$('widgetSlot').append($('widgetOptions'))
+$('widgetOptions').open=true
+$('manageCodex').onclick=()=>page('prefs')
 start()
 </script></html>

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"pulse/internal/desktop"
 	"strings"
 	"syscall"
 	"time"
@@ -280,6 +281,9 @@ func trayWindow() uintptr {
 	return 0
 }
 func showCapacityWarning(text string, level int) bool {
+	if !desktop.App.Allowed(level == 3) {
+		return true
+	}
 	type notice struct {
 		Size                uint32
 		Wnd                 uintptr

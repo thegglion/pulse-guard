@@ -30,6 +30,7 @@ const glyphs={
  stop:'M5 5h14v14H5z',start:'M6 4l14 8-14 8z',growth:'M2 18l7-7 4 4 8-10 M14 5h7v7',
  save:'M12 3v12 M6 9l6 6 6-6 M4 17v4h16v-4',copy:'M9 8h11v13H9z M5 16H3V3h11v2'
 }
+glyphs.settings='M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11 M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M19 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 glyphs.review=glyphs.spark
 glyphs.widget='M3 4h18v13H3z M9 21h6 M12 17v4 M6 11h2l2-4 3 7 2-4h3'
 glyphs.tag='M3 3h9l9 9-9 9-9-9z M8 8h.1'
@@ -37,7 +38,7 @@ const icon=n=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentC
 const colors={codex:'#386cd9',mcp:'#8062cc',project:'#008976',self:'#187e94',other:'#677e98',cache:'#e8a343',data:'#3e74df',logs:'#16a695',deps:'#8a70d6',file:'#346cd5',start:'#078772',exit:'#a16b37',ram:'#c37c20',tag:'#7c5aca'}
 const kindNames={external:'Внешние данные',codex:'Codex',mcp:'MCP',project:'Проект',other:'Windows',self:'Монитор',desktop:'Данные приложений',data:'Данные',logs:'Журналы',deps:'Зависимости',cache:'Кэш'}
 const kindIcons={codex:'code',mcp:'plug',project:'folder',self:'proc',other:'box',desktop:'disk',system:'proc',link:'folder',tag:'folder',exit:'stop'}
-const pages={home:'Обзор',defense:'Pulse Guard',disk:'На диске',review:'Разбор данных',clean:'Очистка',proc:'Процессы',folder:'Проекты',chat:'Чаты',plug:'MCP и навыки',log:'Журнал'}
+const pages={home:'Обзор',defense:'Pulse Guard',disk:'На диске',review:'Разбор данных',clean:'Очистка',proc:'Процессы',folder:'Проекты',chat:'Чаты',plug:'MCP и навыки',log:'Журнал',settings:'Настройки'}
 const statusNames={guard:'Автоочистка MCP',recycle:'Корзина',start:'Запуск',exit:'Завершение',link:'Привязка',growth:'Рост на диске',ram:'Рост RAM',tag:'Метка',system:'Монитор',file:'Файл'}
 const units=['Б','КиБ','МиБ','ГиБ','ТиБ']
 const formats=[0,1,2].map(n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:n}))
@@ -67,7 +68,7 @@ const find=(...v)=>!filter||v.join(' ').toLowerCase().includes(filter)
 const key=location.hash.slice(1)||sessionStorage.getItem('pulse')
 if(key){sessionStorage.setItem('pulse',key);history.replaceState(null,'','/')}
 async function api(path,data){
- const options={headers:{'X-Pulse':key||''},signal:AbortSignal.timeout(['preview','recycle','browse','compare'].includes(path)?185000:10000)}
+ const options={headers:{'X-Pulse':key||''},signal:AbortSignal.timeout(path==='control'?20000:['preview','recycle','browse','compare'].includes(path)?185000:10000)}
  if(data){options.method='POST';options.body=JSON.stringify(data)}
  const r=await fetch('/api/'+path,options)
  if(!r.ok)throw Error(r.status===401?'Снова откройте Pulse через значок в трее.':(await r.text()).slice(0,140))
@@ -89,6 +90,7 @@ function navigate(next){
  page=next;filter='';threshold=0;mode=({clean:'large',folder:'all',proc:'all',chat:'large',disk:'all',plug:'servers',log:'all'})[page]||''
  $('#modal').close();window.scrollTo(0,0);renderNav()
  let controls=''
+ if(page==='plug')controls=btn('page','Настроить Codex','settings','settings')
  if(page==='proc')controls=tabs('sort',{RAM:'RAM',CPU:'CPU',ReadRate:'Чтение',WriteRate:'Запись'},ordering,'tog')
  if(page==='review')controls=btn('importance','Добавить метку','plus')
  if(page==='clean')controls=btn('bin','Корзина Windows','trash')
@@ -97,7 +99,7 @@ function navigate(next){
  if(page==='log')controls=btn('export','Сохранить JSON','save')
  if(page==='defense'){mode='all';controls=btn('defenseHelp','Что проверяется','info')}
  guardBanner(L?.Defense)
- $('#bar').innerHTML=page==='home'?'':`<div class="toolbar"><label class="search">${icon('search')}<input type="search" id="query" autocomplete="off" placeholder="Поиск по разделу" aria-label="Поиск по разделу"></label>${controls}</div>`
+ $('#bar').innerHTML=['home','settings'].includes(page)?'':`<div class="toolbar"><label class="search">${icon('search')}<input type="search" id="query" autocomplete="off" placeholder="Поиск по разделу" aria-label="Поиск по разделу"></label>${controls}</div>`
  if($('#query'))$('#query').oninput=e=>{selection.clear();chosen.clear();markLimit=100;filter=e.target.value.toLowerCase().trim();render()}
  render()
  if(page==='log'||page==='defense')poll()
@@ -525,6 +527,10 @@ function log(){
 }
 function render(){
  if(!L?.At)return
+ if(page==='settings'){
+  if(!$('#body #monitorSettings'))showMonitoring()
+  return
+ }
  const active=document.activeElement,focus=active?.closest('#body')?[active.dataset.act,active.dataset.value]:null
  const approved=active?.dataset.approved
  const left=$('.list')?.scrollLeft
@@ -598,8 +604,8 @@ function showAbout(){
  ${pathBlock(L?.Storage||'')}
  <h3>Локальный профиль</h3><p>Для обычной работы достаточно запустить Pulse. Проекты появляются из Codex или через «Проекты» → «Добавить папку». Чтобы связать внешние данные с проектами, подключить общую папку или указать расширения для наблюдения, используйте необязательный файл profile.json в каталоге выше. Изменения применяются при следующем запуске.</p>
  <h3>Доступ из Codex</h3><p>Pulse получает метки важности от Codex через MCP. В «Разборе данных» откройте «Метки» и выберите источник. Удалять файлы через MCP нельзя. Перенос в корзину требует подтверждения в окне приложения.</p>
- <h3>Виджет и оповещения</h3><p>В «Виджете» можно включить монитор на рабочем столе, выбрать показатели, настроить вид и изменить пороги свободного места. Прогноз рассчитывается отдельно для каждого диска. Пороги по умолчанию составляют 5 % ёмкости в пределах от 0,1 до 50 ГиБ.</p>
- <p>Закрытие окна оставляет сборщик в трее. Для остановки выберите «Завершить мониторинг» в меню значка Pulse.</p>`)
+ <h3>Виджет и оповещения</h3><p>В «Настройках» можно включить монитор на рабочем столе, выбрать показатели, настроить вид и изменить пороги свободного места. Прогноз рассчитывается отдельно для каждого диска. Пороги по умолчанию составляют 5 % ёмкости в пределах от 0,1 до 50 ГиБ.</p>
+ <p>В «Настройках» также можно подключить Codex, выключить уведомления Pulse и проверить обновления. Автопроверка обращается к GitHub каждые 30 минут.</p><p>Закрытие окна оставляет сборщик в трее. Для остановки выберите «Завершить мониторинг» в меню значка Pulse.</p>`)
 }
 async function act(button){
  const {act:a,value:v}=button.dataset
@@ -616,7 +622,7 @@ async function act(button){
    case 'defenseHelp':defenseHelp();break
    case 'defenseItem':defenseItem(v);break
    case 'defenseAck':await defenseAck(v);break
-   case 'monitoring':showMonitoring();break
+   case 'monitoring':navigate('settings');$('#monitorSettings')?.scrollIntoView({block:'start'});break
    case 'allMarks':navigate('review');auditPage='labels';reviewScope='all';render();break
    case 'openAudit':navigate('review');reviewScope='all';auditPage=v==='analysis'?'analysis':'safe';render();break
    case 'auditPage':
@@ -734,4 +740,4 @@ $('#modal').addEventListener('click',e=>{if(!moving&&e.target===$('#modal'))$('#
 $('#modal').addEventListener('close',()=>{if(page!=='clean'||browseState)selection.clear();shownItems=[];browseState=null;activeTicket='';render();poll()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
 $('#modal').addEventListener('cancel',e=>{if(moving)e.preventDefault()})
-renderNav();poll();setInterval(()=>{if(!document.hidden)poll()},3000)
+PulseSettings.start(api,true);renderNav();poll();setInterval(()=>{if(!document.hidden)poll()},3000)

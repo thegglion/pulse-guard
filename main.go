@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"pulse/internal/desktop"
 	"strings"
 	"syscall"
 	"time"
@@ -82,6 +83,10 @@ func (ep endpoint) handler(m *Monitor) http.Handler {
 			http.Error(w, "Forbidden", 403)
 			return
 		}
+		if r.URL.Path == "/settings.js" && r.Method == "GET" {
+			desktop.Script(w)
+			return
+		}
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			files.ServeHTTP(w, r)
 			return
@@ -97,6 +102,16 @@ func (ep endpoint) handler(m *Monitor) http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		var data any
 		switch r.Method + " " + r.URL.Path {
+		case "GET /api/control", "POST /api/control":
+			desktop.App.Handle(w, r)
+			return
+		case "POST /api/download":
+			u := desktop.App.DownloadURL()
+			if u == "" || windows.ShellExecute(0, nil, windows.StringToUTF16Ptr(u), nil, nil, windows.SW_SHOWNORMAL) != nil {
+				http.Error(w, "Не удалось открыть загрузку в браузере.", 400)
+				return
+			}
+			data = true
 		case "POST /api/open":
 			showWindow(ep.url()+"/#"+ep.Key, m.dir)
 			data = true
@@ -371,6 +386,7 @@ func launch(dir, home, flag string) error {
 		profileWarning = invalidProfile.Error()
 	}
 	sharedRoot = personal.SharedFolder
+	desktop.App.Start(dir)
 	m := newMonitor(dir, home)
 	m.defense.start(dir)
 	m.coverage.init(dir, &m.defense)

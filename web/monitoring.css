@@ -1,3 +1,10 @@
+.pgMonitor{padding:20px;margin-top:12px}.pgMonitor h2{margin:0;font-size:17px}
+.pgMonitor .monitorFooter{bottom:0;margin:16px -20px -20px;padding:14px 20px}
+.pgMonitor .between{flex-wrap:wrap;gap:12px}
+.pgMonitor .row{flex-wrap:wrap}
+.pgMonitor .limitControls input{background:#121632;color:#fff;border:1px solid var(--line)}
+#monitorSettings{scroll-margin-top:85px}
+@media(min-width:681px) and (max-height:840px){#nav{gap:2px}#nav button{padding-block:9px}aside .sidefoot{padding-top:12px}}
 #widget .ico{width:18px;height:18px}
 #widget.visibleWidget .ico{color:#92ffe9;filter:drop-shadow(0 0 5px #91ffe7)}
 #headroomAlert:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;margin:0 0 17px;border-radius:15px;border:1px solid #ffc96e55;background:linear-gradient(112deg,#583740fa,#32213af5);color:#ffe2ae}
@@ -22,17 +29,17 @@
 .reserveBox .ico{width:17px;height:17px;color:var(--sea)}
 #reserveWarning,#monitoringIssues{margin:10px 0 0}
 .displayPrefs{display:grid;grid-template-columns:1fr 1.2fr;gap:12px;padding:15px 0}
-#inside .prefSwitch{display:flex;align-items:center;gap:11px;cursor:pointer;margin:0;font-size:14px;color:var(--ink);font-weight:550;line-height:1.35;min-height:26px}
-#inside .prefSwitch input{appearance:none;display:inline-flex;align-items:center;flex:none;cursor:pointer;width:38px;height:22px;border-radius:13px;background:#111429a1;border:1px solid #8e98c6;margin:0;padding:2px 3px}
+:is(#inside,.pgMonitor) .prefSwitch{display:flex;align-items:center;gap:11px;cursor:pointer;margin:0;font-size:14px;color:var(--ink);font-weight:550;line-height:1.35;min-height:26px}
+:is(#inside,.pgMonitor) .prefSwitch input{appearance:none;display:inline-flex;align-items:center;flex:none;cursor:pointer;width:38px;height:22px;border-radius:13px;background:#111429a1;border:1px solid #8e98c6;margin:0;padding:2px 3px}
 .prefSwitch input::before{content:"";width:14px;height:14px;border-radius:100%;background:#c9cde2;transition:transform .15s ease}
-#inside .prefSwitch input:checked{background:linear-gradient(130deg,#42e8bd,#91f0fd);border-color:#d6fffc55;box-shadow:0 0 13px #72ffe327}
+:is(#inside,.pgMonitor) .prefSwitch input:checked{background:linear-gradient(130deg,#42e8bd,#91f0fd);border-color:#d6fffc55;box-shadow:0 0 13px #72ffe327}
 .prefSwitch input:checked::before{transform:translateX(16px);background:#123142}
 .alertPrefs,.sharedPrefs{border-top:1px solid var(--line);padding:13px 0}
 .alertPrefs>small,.sharedPrefs>small{margin:6px 0}
 .limitControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
-#inside .limitControls label{font-size:13px;margin:4px 0 0;color:#dce1fa}
+:is(#inside,.pgMonitor) .limitControls label{font-size:13px;margin:4px 0 0;color:#dce1fa}
 .limitControls label>span{display:block;position:relative;margin-top:3px}
-#inside .limitControls input{height:39px;font-size:15px;margin:0;padding:7px 40px 7px 11px;font-weight:580;border-radius:10px}
+:is(#inside,.pgMonitor) .limitControls input{height:39px;font-size:15px;margin:0;padding:7px 40px 7px 11px;font-weight:580;border-radius:10px}
 .limitControls i{position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sub);font-style:normal;font-size:12px}
 .sharedPrefs{padding-bottom:0}
 .sharedFolder{margin-top:12px;background:#100f263d;border:1px solid var(--line);border-radius:14px;padding:12px 15px}
@@ -40,7 +47,7 @@
 #shareFolder{overflow-wrap:anywhere}
 #shareActivity{margin-top:5px}
 .sharedFolder summary{color:#aeedff;cursor:pointer;font-size:13px;font-weight:500;margin-top:7px}
-#inside .sharedFolder p{font-size:13px;line-height:1.45}
+:is(#inside,.pgMonitor) .sharedFolder p{font-size:13px;line-height:1.45}
 .sharedFolder code{font-size:12.5px;color:#e0e9ff}
 .sharedFolder .shareSample{display:block;width:100%;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;background:#0d0e2480;border-radius:10px;color:var(--sea);user-select:all}
 .monitorFooter{position:sticky;bottom:calc(0px - var(--pad));margin:15px calc(0px - var(--pad)) calc(0px - var(--pad));padding:14px var(--pad);background:#181b37f5;backdrop-filter:blur(20px);border-top:1px solid var(--line);z-index:1}
@@ -56,7 +63,7 @@
  #monitorSettings{--pad:16px}
  .displayPrefs{grid-template-columns:1fr;gap:8px}
  .limitControls{gap:10px;align-items:end}
- #inside .limitControls label{line-height:1.35}
+ :is(#inside,.pgMonitor) .limitControls label{line-height:1.35}
  #reserveStats{gap:10px}.reserveBox{padding:12px}
  .reserve b{font-size:18px;display:block;margin:4px 0}
  .gradeRow .markOrigin{justify-content:flex-end;gap:4px}
@@ -65,21 +72,21 @@
  #status{font-size:0;gap:0}
  #widget{padding:9px}
  .limitControls{grid-template-columns:1fr;gap:6px}
- #inside .limitControls label{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+ :is(#inside,.pgMonitor) .limitControls label{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
  .reserve b{font-size:15px}
  #headroomAlert:not([hidden]){flex-wrap:wrap}
 }
 @media(max-width:380px){#status{display:none}.reserveBox{padding:9px}.reserve b{font-size:13px}#monitorSettings .reserve small{font-size:11px}.monitorFooter .between{justify-content:flex-end}}
-@media(forced-colors:active){#inside .prefSwitch input{appearance:auto;width:22px}#inside .prefSwitch input::before{display:none}}
+@media(forced-colors:active){:is(#inside,.pgMonitor) .prefSwitch input{appearance:auto;width:22px}:is(#inside,.pgMonitor) .prefSwitch input::before{display:none}}
 @media(prefers-reduced-motion:reduce){.prefSwitch input::before{transition:none}}
 #monitorSettings details{margin:12px 0}#monitorSettings summary{font-weight:550;cursor:pointer;color:#a6e5fe;font-size:14px}
 .widgetEdit{display:grid;grid-template-columns:1fr 1fr;gap:22px;border-block:1px solid var(--line);padding:16px 0}.widgetEdit>div{min-width:0;align-content:center;overflow:auto}
-#inside .widgetEdit label{font-size:13px;margin:6px 0;display:block}.widgetEdit output{float:right;color:var(--sea)}
-#inside .widgetEdit input[type=range]{appearance:auto;width:100%;height:13px;padding:0;accent-color:var(--sea);margin:7px 0 0}
-#inside .widgetEdit select{background:#242344;color:white;border:1px solid var(--line);border-radius:8px;padding:5px}
+:is(#inside,.pgMonitor) .widgetEdit label{font-size:13px;margin:6px 0;display:block}.widgetEdit output{float:right;color:var(--sea)}
+:is(#inside,.pgMonitor) .widgetEdit input[type=range]{appearance:auto;width:100%;height:13px;padding:0;accent-color:var(--sea);margin:7px 0 0}
+:is(#inside,.pgMonitor) .widgetEdit select{background:#242344;color:white;border:1px solid var(--line);border-radius:8px;padding:5px}
 #meterOrder{max-height:160px;overflow:auto}#meterOrder>div{display:flex;align-items:center;gap:5px}
-#inside #meterOrder label{margin:0;flex:1;display:flex;align-items:center;gap:10px}
-#inside #meterOrder input{appearance:auto;width:16px;height:16px;accent-color:var(--sea);margin:0}
+:is(#inside,.pgMonitor) #meterOrder label{margin:0;flex:1;display:flex;align-items:center;gap:10px}
+:is(#inside,.pgMonitor) #meterOrder input{appearance:auto;width:16px;height:16px;accent-color:var(--sea);margin:0}
 #meterOrder button{width:32px;height:28px;background:#ffffff0b;border-radius:6px}
 #meterOrder button:hover{background:#ffffff22}.mPreview{padding:7px 10px;margin:5px auto 16px;width:max-content;background:linear-gradient(115deg,#183142,#252047);border:1px solid #ffffff35;border-radius:13px}.mPreview>div{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:650;line-height:22px;justify-content:space-between;min-width:78px}.mPreview span{width:46px;background:#3c4260}.mPreview i,.mPreview span{display:block;height:4px;border-radius:6px}.mPreview i{background:currentColor}.mPreview b{color:#fff;font-size:13px;min-width:36px;text-align:right}.mPreview.wide{display:grid;grid-template-columns:repeat(5,auto);column-gap:18px}
 @media(max-width:620px){.widgetEdit{grid-template-columns:1fr}}
