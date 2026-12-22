@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -177,7 +178,7 @@ func TestUnifiedBrowserGuard(t *testing.T) {
 			t.Fatal("unexpected content script", s)
 		}
 	}
-	if showManager("file:///bad") {
+	if showGuide(t.TempDir(), "file:///bad") {
 		t.Fatal("untrusted browser allowed")
 	}
 	t.Setenv("PULSE_TEST_DIR", t.TempDir())
@@ -189,10 +190,10 @@ func TestUnifiedBrowserGuard(t *testing.T) {
 	}
 	w := connect()
 	var result struct {
-		Path            string
-		Opened, Manager bool
+		Path           string
+		Opened, Guided bool
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Manager || result.Opened || filepath.Dir(result.Path) != service.dir {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Guided || result.Opened || filepath.Dir(result.Path) != service.dir {
 		t.Fatal("unexpected connect result")
 	}
 	var original Report
@@ -212,5 +213,32 @@ func TestUnifiedBrowserGuard(t *testing.T) {
 	}
 	if connect().Code != 400 {
 		t.Fatal("changed script accepted")
+	}
+}
+
+func TestOfflineGuide(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Pulse # пробел")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := setupURL(dir, "Edge")
+	u, err := url.Parse(target)
+	if err != nil || u.Scheme != "file" || u.Fragment != "Edge" || u.Host != "" || strings.Contains(target, " ") {
+		t.Fatalf("bad setup URL %q", target)
+	}
+	if setupURL(dir, "Edge") != target {
+		t.Fatal("second launch failed")
+	}
+	path := filepath.Join(dir, filepath.Base(u.Path))
+	body, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(body, []byte(extensionFolder)) || bytes.Contains(body, []byte(dir)) {
+		t.Fatal("unexpected guide content")
+	}
+	body[0] ^= 1
+	if err = os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if setupURL(dir, "Edge") != "" {
+		t.Fatal("modified guide accepted")
 	}
 }

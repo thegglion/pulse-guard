@@ -102,7 +102,7 @@ window.PulseShield=(()=>{
  <div class="wpBox" id="wp-block" hidden>
  <b id="wpConnectStatus" role="status">Готовлю расширение…</b>
  <div class="wpSearch"><code id="wpPath"></code><button type="button" id="wpCopy" hidden>Скопировать путь</button></div>
- <ol><li>В выбранном профиле открой управление расширениями, если оно не открылось само. Для Chrome это <code>chrome://extensions</code>, Edge — <code>edge://extensions</code>, Brave — <code>brave://extensions</code>.</li>
+ <ol><li>В выбранном профиле открой управление расширениями. Для Chrome это <code>chrome://extensions</code>, Edge — <code>edge://extensions</code>, Brave — <code>brave://extensions</code>.</li>
  <li>Если локальная установка разрешена, включи режим разработчика, нажми «Загрузить распакованное расширение» и выбери папку выше. Не перемещай её после установки.</li>
  <li>Разреши доступ на всех сайтах, обнови уже открытые вкладки и проверь статус через значок Pulse Guard. После проверки отключи старые Pulse Sign и Pulse Web, если они были установлены.</li></ol>
  <p>Один раз для каждого профиля. Расширение запускает проверку на доступных HTTP и HTTPS страницах даже при закрытом Pulse. Данные не отправляются в Pulse. Включение подтверждает сам браузер.</p>
@@ -245,7 +245,7 @@ window.PulseShield=(()=>{
  $('wpPath').textContent=data.Path
  $('wpCopy').textContent='Скопировать путь'
  $('wpCopy').hidden=false
- result.textContent=data.Manager?'Файлы проверены. Подтверди установку в браузере.':data.Opened?'Папка открыта. Выбери её в браузере.':'Файлы проверены. Скопируй путь для установки.'
+ result.textContent=data.Guided?'Файлы проверены. Следуй инструкции в браузере или шагам ниже.':data.Opened?'Папка открыта. Выбери её в браузере.':'Файлы проверены. Скопируй путь для установки.'
  }catch(e){result.textContent=e.message}
  finally{b.disabled=false;$('wpBrowser').disabled=false}
  }

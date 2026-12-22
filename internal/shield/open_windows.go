@@ -10,9 +10,9 @@ func openFolder(path string) error {
 	return windows.ShellExecute(0, nil, folder, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-func openManager(path, manager string) bool {
+func openGuide(path, target string) bool {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return false
 	}
-	return windows.ShellExecute(0, nil, windows.StringToUTF16Ptr(path), windows.StringToUTF16Ptr(manager), nil, windows.SW_SHOWNORMAL) == nil
+	return windows.ShellExecute(0, nil, windows.StringToUTF16Ptr(path), windows.StringToUTF16Ptr(target), nil, windows.SW_SHOWNORMAL) == nil
 }

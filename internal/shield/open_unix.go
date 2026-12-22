@@ -21,11 +21,11 @@ func openFolder(path string) error {
 	return nil
 }
 
-func openManager(path, manager string) bool {
+func openGuide(path, target string) bool {
 	if os.Geteuid() == 0 {
 		return false
 	}
-	cmd := exec.Command(path, manager)
+	cmd := exec.Command(path, target)
 	if err := cmd.Start(); err != nil {
 		return false
 	}

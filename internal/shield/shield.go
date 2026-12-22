@@ -89,7 +89,7 @@ func (s *Service) View() Report {
 }
 
 // Parent handlers authenticate the local UI token and check Origin first.
-// Connection can open only a verified local folder and built-in extension managers.
+// Connection can open only a verified local folder and the packaged setup guide.
 func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	out := json.NewEncoder(w)
@@ -121,9 +121,9 @@ func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		interactive := input.Action == "connect" && os.Getenv("PULSE_TEST_DIR") == ""
-		manager := interactive && showManager(input.Browser)
-		opened := interactive && !manager && openFolder(path) == nil
-		out.Encode(map[string]any{"Path": path, "Opened": opened, "Manager": manager})
+		guided := interactive && showGuide(s.dir, input.Browser)
+		opened := interactive && !guided && openFolder(path) == nil
+		out.Encode(map[string]any{"Path": path, "Opened": opened, "Guided": guided})
 	default:
 		http.Error(w, "Неизвестный запрос", 400)
 	}

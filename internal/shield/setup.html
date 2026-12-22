@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Подключение · Pulse Guard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 86% 0,#184b69,transparent 52%),radial-gradient(ellipse at 10% 12%,#352d6e,transparent 54%),#0e1227;color:#f5f8ff;font:16px/1.53 system-ui}
+main{width:min(92%,730px);margin:auto;padding:7vh 0}
+header,section,.row{display:flex;align-items:center;gap:14px}
+header{font-weight:650;font-size:19px;letter-spacing:-.03em}
+header span{font-size:13px;font-weight:450;margin-left:auto;color:#c3d6e8}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.045em;line-height:1.15;margin:28px 0 8px}
+h2{font-size:17px;margin:0;letter-spacing:-.01em}
+p{color:#c9d6ec;margin:5px 0 0}
+article{margin-top:24px;padding:2px 24px;border:1px solid #aad5ff30;border-radius:22px;background:#151d39de;box-shadow:0 12px 42px #050b231f}
+section{padding:21px 0;align-items:flex-start}
+section+section{border-top:1px solid #bed3ff22}
+section>span{display:grid;place-items:center;flex:none;width:30px;height:30px;background:#6be5de19;border-radius:50%;font-weight:600;color:#88f5dc}
+section>div{flex:1;min-width:0}
+.row{margin-top:13px;background:#0d152b;border:1px solid #b9d1ff22;padding:9px 10px 9px 14px;border-radius:14px;flex-wrap:wrap}
+code{font:14px/1.45 monospace;user-select:all;overflow-wrap:anywhere;flex:1;min-width:140px;color:#c7e9ff}
+button{border:0;border-radius:9px;padding:10px 14px;background:#86efdd;color:#10243a;font:600 14px system-ui;cursor:pointer}
+button:hover{background:#a7fbea}button:focus-visible{outline:2px solid white;outline-offset:3px}
+footer{color:#b4c3df;font-size:14px;margin:16px 3px}
+@media(max-width:480px){article{padding:0 14px}section{gap:9px}header span{display:none}}
+</style>
+<main>
+<header><svg width="26" height="28" viewBox="0 0 24 24" fill="none" stroke="#8ffae3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5.5V12q1 7 8.5 10 7.5-3 8.5-10V5.5Z"/><path d="m8 12 3 3 5-6"/></svg>Pulse Guard<span>Локальная инструкция</span></header>
+<h1>Подключи защиту в <span id="name">браузере</span></h1>
+<p>Один раз для этого профиля. Затем фильтр сайтов и проверка запросов EVM запускаются сами.</p>
+<article>
+<section><span>1</span><div><h2>Открой управление расширениями</h2>
+<p>Скопируй адрес и открой его в новой вкладке. Эту вкладку оставь открытой.</p>
+<div class="row"><code id="manager"></code><button>Скопировать адрес</button></div></div></section>
+<section><span>2</span><div><h2>Выбери папку Pulse Guard</h2>
+<p>Скопируй путь ниже. В управлении расширениями включи режим разработчика, если он разрешён, и выбери «Загрузить распакованное расширение». Вставь путь в окне выбора папки<span id="mac"></span>.</p>
+<div class="row"><code id="folder"></code><button>Скопировать путь</button></div></div></section>
+<section><span>3</span><div><h2>Проверь значок Pulse Guard</h2>
+<p>Разреши доступ на всех сайтах и обнови открытые страницы. Проверь фильтр и вкладку через значок на обычном сайте HTTPS. Затем отключи старые Pulse Web и Pulse Sign, если они были установлены.</p></div></section>
+</article>
+<footer>Не перемещай эту папку. Никаких ключей или фразы восстановления для установки не требуется. Всегда сверяй операции в самом кошельке.</footer>
+</main>
+<script>
+const name=location.hash.slice(1)
+if(['Chrome','Edge','Brave','Chromium'].includes(name))document.getElementById('name').textContent=name
+document.getElementById('manager').textContent=(name==='Edge'?'edge':name==='Brave'?'brave':'chrome')+'://extensions'
+if(navigator.platform.startsWith('Mac'))document.getElementById('mac').textContent=' через ⇧⌘G'
+let path=decodeURIComponent(new URL('./__PACKAGE__',location.href).pathname)
+if(/^\/[a-z]:\//i.test(path))path=path.slice(1).replaceAll('/','\\')
+document.getElementById('folder').textContent=path
+for(const button of document.querySelectorAll('button')){
+ const label=button.textContent
+ button.onclick=async()=>{
+  const text=button.previousElementSibling
+  try{
+   await navigator.clipboard.writeText(text.textContent)
+   button.textContent='Скопировано'
+  }catch{
+   const range=document.createRange()
+   range.selectNodeContents(text)
+   const selection=window.getSelection()
+   selection.removeAllRanges()
+   selection.addRange(range)
+   button.textContent='Скопируй выделенное'
+  }
+  setTimeout(()=>button.textContent=label,2500)
+ }
+}
+</script>
+</html>
