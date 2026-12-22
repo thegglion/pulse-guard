@@ -34,7 +34,7 @@ func TestWidgetPlacement(t *testing.T) {
 	if len(rows) != 5 || rows[0].percent < 65 || rows[0].percent > 66 || rows[4].ok {
 		t.Fatal(rows)
 	}
-	d.Style = WidgetStyle{Hidden: []string{"F:"}, Order: []string{"GPU", "RAM"}, Scale: 125, Horizontal: true}
+	d.Style = WidgetStyle{Hidden: []string{"F:"}, Order: []string{"F:", "GPU", "X:", "RAM"}, Scale: 125, Horizontal: true}
 	d.GPUReady = true
 	d.GPU = 38
 	rows = widgetRows(d)

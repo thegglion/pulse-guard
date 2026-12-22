@@ -288,12 +288,29 @@ func storageDirectory(cache string) string {
 	}
 	return filepath.Join(cache, "PulseCodex")
 }
+
+// Expand aliases in trusted OS roots only. User-selected file operations
+// must still pass their own canonical path and reparse-point checks.
+func longSystemRoot(path string) string {
+	if !strings.Contains(path, "~") || len(filepath.VolumeName(path)) != 2 || !filepath.IsAbs(path) {
+		return path
+	}
+	p, e := windows.UTF16PtrFromString(path)
+	if e != nil {
+		return path
+	}
+	b := make([]uint16, 32768)
+	if n, e := windows.GetLongPathName(p, &b[0], uint32(len(b))); e == nil && n > 0 && n < uint32(len(b)) {
+		return windows.UTF16ToString(b[:n])
+	}
+	return path
+}
 func main() {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return
 	}
-	dir = storageDirectory(dir)
+	dir = storageDirectory(longSystemRoot(dir))
 	if os.Getenv("PULSE_TEST_DIR") != "" {
 		dir = os.Getenv("PULSE_TEST_DIR")
 	}
@@ -301,6 +318,7 @@ func main() {
 	if err != nil {
 		return
 	}
+	home = longSystemRoot(home)
 	flag := ""
 	if len(os.Args) > 1 {
 		flag = os.Args[1]

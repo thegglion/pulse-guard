@@ -3,9 +3,23 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestMain(m *testing.M) {
+	// Windows may supply 8.3 aliases in TMP. Create test fixtures under
+	// the real path, just as the app does with its system roots.
+	if dir := os.TempDir(); dir != longSystemRoot(dir) {
+		for _, name := range []string{"TMP", "TEMP"} {
+			if e := os.Setenv(name, longSystemRoot(dir)); e != nil {
+				panic(e)
+			}
+		}
+	}
+	os.Exit(m.Run())
+}
 
 func TestLocalRequests(t *testing.T) {
 	ep := endpoint{Port: 44201, Key: strings.Repeat("a", 64)}

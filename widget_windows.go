@@ -496,7 +496,8 @@ func widgetRows(d WidgetData) []meterRow {
 	if len(rows) == 0 {
 		return []meterRow{{"Pulse", 0, false, 0x75ffe1}}
 	}
-	for n, k := range d.Style.Order {
+	n := 0
+	for _, k := range d.Style.Order {
 		if n >= len(rows) {
 			break
 		}
@@ -505,6 +506,7 @@ func widgetRows(d WidgetData) []meterRow {
 				r := rows[i]
 				copy(rows[n+1:i+1], rows[n:i])
 				rows[n] = r
+				n++
 				break
 			}
 		}
